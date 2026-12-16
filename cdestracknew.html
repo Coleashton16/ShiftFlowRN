@@ -1994,6 +1994,22 @@
           s.cosign?.signerName || s.cosign?.managerEmail || '',
           s.cosign?.signerRole || '',
           s.cosign?.cosignedAt ? formatServerTimestamp(s.cosign.cosignedAt) : '',
+          s.cosign?.signatureStoragePath || ''
+        ].map(csvEscape).join(','));
+      }
+
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cdes-track-hours-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${rows.length} session(s) to CSV.`, 'success');
+    });
+
     document.getElementById('printSummaryBtn').addEventListener('click', async () => {
       renderExportPreview();
       // Wait briefly for all signature PNGs in the print table to finish loading before opening the PDF print dialog
