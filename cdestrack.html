@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>CDES Track</title>
+<meta name="theme-color" content="#6d28d9">
+<meta name="description" content="CDES Track - Personal CDCES hours documentation. Zero PHI.">
+<link id="manifest-link" rel="manifest" href="">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#eef2ff;color:#1e1b4b}
+header{background:linear-gradient(135deg,#6d28d9,#2563eb);color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:24px}header p{margin:6px 0 0;opacity:.92;font-size:14px}
+main{max-width:720px;margin:0 auto;padding:14px}
+.card{background:#fff;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 10px rgba(30,27,75,.12)}
+button{background:linear-gradient(135deg,#6d28d9,#2563eb);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-weight:700;width:100%;margin:6px 0;cursor:pointer}
+button.secondary{background:#fff;color:#6d28d9;border:2px solid #6d28d9}
+button.danger{background:#fff;color:#b91c1c;border:2px solid #b91c1c}
+button:disabled{opacity:.5}
+input,select,textarea{width:100%;padding:11px;border:1px solid #c7d2fe;border-radius:10px;margin:6px 0 12px;font-size:16px}
+label{font-weight:600;font-size:14px}
+.warn{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:10px;border-radius:10px;font-size:13px;margin:8px 0}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700}
+.pending{background:#fef3c7;color:#92400e}.cosigned{background:#dcfce7;color:#166534}
+.entry{border-left:5px solid #f59e0b;padding:10px;margin:10px 0;background:#fffbeb;border-radius:8px}
+.entry.cosigned{border-left-color:#22c55e;background:#f0fdf4}
+.bar{height:12px;background:#e0e7ff;border-radius:999px;overflow:hidden}.bar>div{height:100%;background:linear-gradient(90deg,#6d28d9,#2563eb)}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.stat{text-align:center}.stat b{font-size:20px}
+.hidden{display:none!important}
+#signature-canvas{width:100%;height:220px;border:2px dashed #6d28d9;border-radius:10px;background:#fff;touch-action:none}
+@media print{body *{visibility:hidden}#print-area,#print-area *{visibility:visible}#print-area{position:absolute;left:0;top:0;width:100%;display:block!important}}
+</style>
+<script type="importmap">
+{"imports":{"firebase/app":"https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js","firebase/auth":"https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js","firebase/firestore":"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js","firebase/storage":"https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js"}}
+</script>
+</head>
+<body>
+<!-- RN LOGIN - Google Only -->
+<div id="login-screen"><header><h1>🎓 CDES Track</h1><p>Certified Diabetes Care &amp; Education Specialist hours tracker</p></header><main><div class="card"><h2>RN Sign-In</h2><p>Google Sign-In only. No email/password. Personal credentialing documentation only. <b>Zero PHI:</b> never enter patient name, MRN, DOB, or identifiers.</p><button id="rn-signin-btn">Sign in with Google</button><p id="login-msg" style="color:#b91c1c"></p></div></main></div>
+
+<!-- MANAGER LOGIN - Separate Google Only Screen -->
+<div id="manager-login-screen" class="hidden"><header><h1>👩‍⚕️ Manager Cosign</h1><p>Separate Google login required on this device</p></header><main><div class="card"><h2>Manager Sign-In</h2><p>Manager must sign in with a <b>different</b> Google account. Only allowlisted managers can cosign. After cosign you will be signed out and can switch back to the RN account.</p><button id="manager-signin-btn">Manager Sign in with Google</button><button class="secondary" id="manager-cancel-btn">Cancel - Back to RN Login</button><p id="manager-msg" style="color:#b91c1c"></p></div></main></div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+<header><h1>🎓 CDES Track</h1><p id="user-line"></p><button class="secondary" id="signout-btn" style="width:auto;padding:8px 12px">Sign Out</button></header>
+<main>
+<section class="card" id="dashboard"><h2>Dashboard</h2><div class="grid"><div class="stat"><b id="total-5yr">0</b><div>Hours (5yr) / 1000</div><div class="bar"><div id="bar-5yr"></div></div></div><div class="stat"><b id="total-12mo">0</b><div>Last 12mo / 200</div><div class="bar"><div id="bar-12mo"></div></div></div><div class="stat"><b id="total-week">0</b><div>This Week / 40 max</div><div class="bar"><div id="bar-week"></div></div></div></div><div id="week-warn" class="warn hidden">⚠️ Over 40 hours this week - CDCES max is 40/week. Verify entries.</div><h3>Breakdown by Category</h3><div id="breakdown"></div></section>
+
+<section class="card"><h2>Log Hours - 3 Taps</h2>
+<div class="warn">⚠️ PHI Warning: Room number is optional and sensitive when combined with date/time + diabetes education. Notes must be de-identified only. Never enter patient name/MRN/DOB.</div>
+<button id="start-timer-btn">▶ Start Timer</button><button id="end-timer-btn" class="secondary" disabled>■ End Timer</button><p id="timer-status">Timer not running. Prevents duplicate starts.</p>
+<label>Category *</label><select id="f-category"><option value="">Select category</option><option>individual education</option><option>group education</option><option>care coordination</option><option>other DCE activity</option></select>
+<label>Room Number (optional, max 10 chars)</label><input id="f-room" maxlength="10" placeholder="Optional">
+<label>Unit (optional)</label><input id="f-unit" maxlength="50">
+<label>Topic (optional)</label><input id="f-topic" maxlength="100">
+<label>Notes (optional, max 500 chars, de-identified only)</label><textarea id="f-notes" maxlength="500" rows="3"></textarea>
+<label>Manual Duration Minutes (if not using timer, &gt;0 and ≤960 / 16h)</label><input id="f-duration" type="number" min="1" max="960" placeholder="e.g. 60">
+<!-- Do NOT fake IP from client JS - browsers cannot reliably read public IP. ipAddress stored as null. Hospital NAT/VPN IP is shared. Server-side only if Cloud Function deployed. -->
+<p style="font-size:12px">Official times use Firestore serverTimestamp() on create - never client Date.now() for the official record. IP: <span id="ip-note">IP recorded server-side only if function deployed</span> (ipAddress stored as null - browsers cannot reliably read public IP, hospital NAT/VPN IP is shared).</p>
+<button id="save-btn">Save Entry</button><p id="save-msg"></p></section>
+
+<!-- No Edit/Delete in UI. Immutability is enforced by Firestore Rules, not UI hiding - project owners can still delete in Firebase Console. -->
+<section class="card"><h2>Entries (Chronological)</h2><div id="entries-list"></div><p style="font-size:12px">No Edit/Delete in UI. Immutability is enforced by Firestore Rules, not UI hiding - project owners can still delete in Firebase Console.</p></section>
+
+<section class="card"><h2>Export</h2><label>From</label><input id="exp-from" type="date"><label>To</label><input id="exp-to" type="date"><label>Category</label><select id="exp-cat"><option value="">All categories</option><option>individual education</option><option>group education</option><option>care coordination</option><option>other DCE activity</option></select><button id="export-csv-btn">Export CSV</button><button class="secondary" id="print-btn">Printable Summary</button></section>
+
+<section class="card"><h2>Settings</h2><h3>Manager Allowlist Editor (Owner Only)</h3><p style="font-size:13px">One email per line. Saved to Firestore config/managerAllowlist. Rules must also allowlist these emails.</p><textarea id="allowlist-editor" rows="4" placeholder="manager@hospital.org"></textarea><button id="save-allowlist-btn">Save Allowlist</button><h3>Categories</h3><ul><li>individual education</li><li>group education</li><li>care coordination</li><li>other DCE activity</li></ul><div class="warn">Disclaimer: Self-tracked log - verify hours meet CDCES definitions. Zero PHI. Signature is a workflow signature, not a legal e-signature.</div></section>
+</main></div>
+
+<!-- COSIGN MODAL - Workflow signature, not legal e-signature. Proves manager present on device via separate Google login. -->
+<div id="cosign-modal" class="hidden"><main><div class="card"><h2>Manager Signature</h2><p>Draw signature. This proves manager was present on device at cosign time via separate Google login. It is a workflow signature, not a legal e-signature.</p><canvas id="signature-canvas" width="600" height="220"></canvas><button id="sig-clear-btn" class="secondary">Clear</button><button id="sig-confirm-btn">Confirm Cosign</button><button id="sig-cancel-btn" class="danger">Cancel Cosign</button><p id="cosign-msg"></p></div></main></div>
+
+<div id="print-area" class="hidden"></div>
+
+<script type="module">
+import {initializeApp} from 'firebase/app';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'firebase/auth';
+import {getFirestore,collection,addDoc,query,where,onSnapshot,serverTimestamp,updateDoc,doc,getDoc,setDoc} from 'firebase/firestore';
+import {getStorage,ref,uploadBytes} from 'firebase/storage';
+
+// EXACT NEW PROJECT ONLY - CDES Track - Do not initialize any other Firebase app
+const firebaseConfig={apiKey:"AIzaSyAqsNwNncf0kyl75LcLJ6yyNTrR87tmzXQ",authDomain:"cdestrack.firebaseapp.com",projectId:"cdestrack",storageBucket:"cdestrack.firebasestorage.app",messagingSenderId:"216974117722",appId:"1:216974117722:web:1c771017ca3e9faa990163"};
+const app=initializeApp(firebaseConfig); const auth=getAuth(app); const db=getFirestore(app); const storage=getStorage(app);
+
+// TODO: Edit hardcoded manager allowlist - also configurable via Firestore config/managerAllowlist
+const MANAGER_ALLOWLIST_HARDCODED=[]; // e.g. ["manager@hospital.org"]
+const CATEGORIES=["individual education","group education","care coordination","other DCE activity"];
+
+let currentUser=null, entries=[], activeOwnerUid=null, rnUser=null, pendingCosignId=null, timerStart=null, strokePoints=[], unsubscribe=null, inCosignFlow=false;
+try{timerStart=Number(localStorage.getItem('cdes_timer_start'))||null}catch(e){}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmt(ts){try{if(!ts)return 'Server time pending';const d=ts.toDate?ts.toDate():new Date(ts);if(isNaN(d.getTime()))return 'Server time pending';return d.toLocaleString()}catch(e){return 'Server time pending'}}
+function failSilent(e){try{console.warn(e)}catch(_){}}
+
+// PWA manifest - distinct purple/blue, name CDES Track, short_name CDES
+try{const manifest={name:"CDES Track",short_name:"CDES",display:"standalone",background_color:"#ffffff",theme_color:"#6d28d9",start_url:".",icons:[{src:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>",sizes:"512x512",type:"image/svg+xml"}]};const blob=new Blob([JSON.stringify(manifest)],{type:'application/json'});document.getElementById('manifest-link').href=URL.createObjectURL(blob)}catch(e){failSilent(e)}
+try{if('serviceWorker' in navigator){const sw=`self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('fetch',e=>{})`;navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw],{type:'text/javascript'}))).catch(()=>{})}}catch(e){failSilent(e)}
+
+function show(id){['login-screen','manager-login-screen','app','cosign-modal'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id))}
+function clearEntriesListener(){if(unsubscribe)unsubscribe();unsubscribe=null;entries=[];try{document.getElementById('entries-list').innerHTML=''}catch(e){}}
+function resetSessionState(){clearEntriesListener();pendingCosignId=null;strokePoints=[]}
+
+onAuthStateChanged(auth,user=>{
+  if(inCosignFlow){
+    if(!user){clearEntriesListener();if(pendingCosignId)show('manager-login-screen');else show('login-screen')}
+    return; // manager handler drives UI during cosign
+  }
+  if(!user){resetSessionState();currentUser=null;rnUser=null;activeOwnerUid=null;show('login-screen');return}
+  currentUser=user;rnUser={uid:user.uid,email:user.email||''};activeOwnerUid=user.uid;
+  document.getElementById('user-line').textContent=`Signed in as ${user.email||''} (RN)`;
+  show('app');loadEntries();loadAllowlist();updateTimerUI();flushQueue();
+});
+
+document.getElementById('rn-signin-btn').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){document.getElementById('login-msg').textContent=e.message||'Sign-in failed';failSilent(e)}};
+document.getElementById('signout-btn').onclick=async()=>{inCosignFlow=false;rnUser=null;activeOwnerUid=null;currentUser=null;timerStart=null;try{localStorage.removeItem('cdes_timer_start')}catch(e){}resetSessionState();try{await signOut(auth)}catch(e){failSilent(e)}show('login-screen')};
+document.getElementById('manager-cancel-btn').onclick=async()=>{inCosignFlow=false;pendingCosignId=null;rnUser=null;activeOwnerUid=null;currentUser=null;resetSessionState();try{await signOut(auth)}catch(e){failSilent(e)}show('login-screen')};
+
+function updateTimerUI(){const running=!!timerStart;document.getElementById('start-timer-btn').disabled=running;document.getElementById('end-timer-btn').disabled=!running;document.getElementById('timer-status').textContent=running?`Timer running since ${new Date(timerStart).toLocaleTimeString()} - duplicate starts prevented`:'Timer not running.'}
+document.getElementById('start-timer-btn').onclick=()=>{if(timerStart)return;timerStart=Date.now();try{localStorage.setItem('cdes_timer_start',String(timerStart))}catch(e){}updateTimerUI()};
+document.getElementById('end-timer-btn').onclick=()=>{if(!timerStart)return;const mins=Math.round((Date.now()-timerStart)/60000);document.getElementById('f-duration').value=mins;timerStart=null;try{localStorage.removeItem('cdes_timer_start')}catch(e){}updateTimerUI()};
+
+// Offline queue: still use serverTimestamp on sync, never backdate with client time
+async function flushQueue(){try{const q=JSON.parse(localStorage.getItem('cdes_offline_queue')||'[]');if(!q.length||!currentUser)return;const remaining=[];for(const item of q){if(item.ownerUid!==currentUser.uid){remaining.push(item);continue}try{await addDoc(collection(db,'educationSessions'),{...item,startTime:serverTimestamp(),endTime:serverTimestamp(),createdAt:serverTimestamp()})}catch(e){remaining.push(item);failSilent(e)}}localStorage.setItem('cdes_offline_queue',JSON.stringify(remaining))}catch(e){failSilent(e)}}
+window.addEventListener('online',flushQueue);
+
+document.getElementById('save-btn').onclick=async()=>{
+  const msg=document.getElementById('save-msg');msg.textContent='';
+  try{
+    if(!currentUser)return;
+    const category=document.getElementById('f-category').value; if(!CATEGORIES.includes(category)){msg.textContent='Category required';return}
+    let duration=Number(document.getElementById('f-duration').value); if(!duration&&timerStart)duration=Math.round((Date.now()-timerStart)/60000);
+    if(!duration||duration<=0||duration>960){msg.textContent='Duration must be >0 and ≤960 minutes (16h)';return}
+    const room=document.getElementById('f-room').value.trim().slice(0,10), unit=document.getElementById('f-unit').value.trim(), topic=document.getElementById('f-topic').value.trim(), notes=document.getElementById('f-notes').value.trim().slice(0,500);
+    if(notes.length>500){msg.textContent='Notes max 500 chars';return}
+    const payload={ownerUid:currentUser.uid,ownerEmail:currentUser.email||'',roomNumber:room||null,unit:unit||null,category,topic:topic||null,notes:notes||null,durationMinutes:duration,ipAddress:null,cosign:null,status:'pending-cosign'};
+    if(!navigator.onLine){const q=JSON.parse(localStorage.getItem('cdes_offline_queue')||'[]');q.push(payload);localStorage.setItem('cdes_offline_queue',JSON.stringify(q));msg.textContent='Offline - queued locally, will sync with serverTimestamp when online';timerStart=null;try{localStorage.removeItem('cdes_timer_start')}catch(e){}updateTimerUI();document.getElementById('f-duration').value='';document.getElementById('f-notes').value='';document.getElementById('f-room').value='';document.getElementById('f-unit').value='';document.getElementById('f-topic').value='';return}
+    // Use serverTimestamp() for official record, NOT client Date.now()
+    await addDoc(collection(db,'educationSessions'),{...payload,startTime:serverTimestamp(),endTime:serverTimestamp(),createdAt:serverTimestamp()});
+    timerStart=null;try{localStorage.removeItem('cdes_timer_start')}catch(e){}updateTimerUI();msg.textContent='Saved with server-confirmed time';
+    document.getElementById('f-duration').value='';document.getElementById('f-notes').value='';document.getElementById('f-room').value='';document.getElementById('f-unit').value='';document.getElementById('f-topic').value='';
+  }catch(e){failSilent(e);
+    try{
+      let d=Number(document.getElementById('f-duration').value); if(!d&&timerStart)d=Math.round((Date.now()-timerStart)/60000);
+      if(!d||d<=0||d>960){msg.textContent='Save failed - check duration';return}
+      const q=JSON.parse(localStorage.getItem('cdes_offline_queue')||'[]');
+      q.push({ownerUid:currentUser.uid,ownerEmail:currentUser.email||'',roomNumber:document.getElementById('f-room').value.trim().slice(0,10)||null,unit:document.getElementById('f-unit').value.trim()||null,category:document.getElementById('f-category').value,topic:document.getElementById('f-topic').value.trim()||null,notes:document.getElementById('f-notes').value.trim().slice(0,500)||null,durationMinutes:d,ipAddress:null,cosign:null,status:'pending-cosign'});
+      localStorage.setItem('cdes_offline_queue',JSON.stringify(q));msg.textContent='Firestore unavailable - queued locally, will retry when online';
+    }catch(_){msg.textContent='Save failed'}
+  }
+};
+
+function loadEntries(){
+  if(unsubscribe)unsubscribe();
+  const owner=activeOwnerUid||currentUser?.uid; if(!owner)return;
+  try{
+    // No orderBy to avoid composite index requirement - sort client-side
+    const q=query(collection(db,'educationSessions'),where('ownerUid','==',owner));
+    unsubscribe=onSnapshot(q,snap=>{
+      entries=snap.docs.map(d=>({id:d.id,...d.data()}));
+      entries.sort((a,b)=>{const da=a.createdAt?.toMillis?a.createdAt.toMillis():(a.createdAt?new Date(a.createdAt).getTime():0);const db2=b.createdAt?.toMillis?b.createdAt.toMillis():(b.createdAt?new Date(b.createdAt).getTime():0);return db2-da});
+      try{localStorage.setItem('cdes_cache_'+owner,JSON.stringify(entries.map(e=>({...e,createdAt:e.createdAt?.toMillis?e.createdAt.toMillis():e.createdAt,startTime:e.startTime?.toMillis?e.startTime.toMillis():e.startTime,endTime:e.endTime?.toMillis?e.endTime.toMillis():e.endTime,cosign:e.cosign?{...e.cosign,cosignedAt:e.cosign.cosignedAt?.toMillis?e.cosign.cosignedAt.toMillis():e.cosign.cosignedAt}:null}))))}catch(_){}
+      render();
+    },err=>{failSilent(err);try{const cached=JSON.parse(localStorage.getItem('cdes_cache_'+owner)||'[]');entries=cached;render()}catch(_){}});
+  }catch(e){failSilent(e)}
+}
+// Totals computed on read from entries, never stored as single editable counter
+function totals(){
+  const now=new Date(); const yr5=new Date(now);yr5.setFullYear(now.getFullYear()-5); const mo12=new Date(now);mo12.setMonth(now.getMonth()-12);
+  const day=now.getDay(); const monday=new Date(now); monday.setDate(now.getDate()-((day+6)%7)); monday.setHours(0,0,0,0);
+  let t5=0,t12=0,tw=0; const byCat={};
+  for(const e of entries){const mins=Number(e.durationMinutes)||0; const hrs=mins/60; const d=e.createdAt?.toDate?e.createdAt.toDate():(e.createdAt?new Date(e.createdAt):now); if(d>=yr5)t5+=hrs; if(d>=mo12)t12+=hrs; if(d>=monday)tw+=hrs; byCat[e.category]=(byCat[e.category]||0)+hrs}
+  return{t5,t12,tw,byCat}
+}
+function render(){
+  const{t5,t12,tw,byCat}=totals();
+  document.getElementById('total-5yr').textContent=t5.toFixed(1);document.getElementById('total-12mo').textContent=t12.toFixed(1);document.getElementById('total-week').textContent=tw.toFixed(1);
+  document.getElementById('bar-5yr').style.width=Math.min(100,t5/1000*100)+'%';document.getElementById('bar-12mo').style.width=Math.min(100,t12/200*100)+'%';document.getElementById('bar-week').style.width=Math.min(100,tw/40*100)+'%';
+  document.getElementById('week-warn').classList.toggle('hidden',tw<=40);
+  document.getElementById('breakdown').innerHTML=CATEGORIES.map(c=>`<div>${escapeHtml(c)}: ${(byCat[c]||0).toFixed(1)} hrs</div>`).join('');
+  const list=document.getElementById('entries-list');
+  if(!entries.length){list.innerHTML='<p>No entries yet.</p>';return}
+  list.innerHTML=entries.map(e=>{
+    const status=e.status||'pending-cosign'; const isCosigned=status==='cosigned';
+    let html=`<div class="entry ${isCosigned?'cosigned':''}">`;
+    html+=`<b>${escapeHtml(e.category)}</b> - ${(Number(e.durationMinutes||0)/60).toFixed(2)} hrs (${escapeHtml(String(e.durationMinutes||0))} min)<br>`;
+    html+=`Server time: ${escapeHtml(fmt(e.createdAt))} | Start: ${escapeHtml(fmt(e.startTime))} | End: ${escapeHtml(fmt(e.endTime))}<br>`;
+    if(e.roomNumber)html+=`Room: ${escapeHtml(e.roomNumber)}<br>`;
+    if(e.unit)html+=`Unit: ${escapeHtml(e.unit)}<br>`;
+    if(e.topic)html+=`Topic: ${escapeHtml(e.topic)}<br>`;
+    if(e.notes)html+=`Notes: ${escapeHtml(e.notes)}<br>`;
+    html+=`<span class="badge ${isCosigned?'cosigned':'pending'}">${escapeHtml(status)}</span> `;
+    if(e.cosign)html+=`<br>Cosigned by ${escapeHtml(e.cosign.managerEmail||'')} at ${escapeHtml(fmt(e.cosign.cosignedAt))}`;
+    if(!isCosigned)html+=`<button data-cosign="${escapeHtml(e.id)}">Manager Cosign</button>`;
+    html+=`</div>`;return html;
+  }).join('');
+  list.querySelectorAll('[data-cosign]').forEach(b=>b.onclick=()=>openCosign(b.getAttribute('data-cosign')));
+}
+function openCosign(id){
+  pendingCosignId=id; inCosignFlow=true;
+  document.getElementById('manager-msg').textContent='RN signed out for manager login. Manager must use different Google account.';
+  show('manager-login-screen'); clearEntriesListener();
+  signOut(auth).catch(()=>{});
+}
+document.getElementById('manager-signin-btn').onclick=async()=>{
+  const msg=document.getElementById('manager-msg');
+  try{
+    const cred=await signInWithPopup(auth,new GoogleAuthProvider()); const mgr=cred.user;
+    if(rnUser && mgr.uid===rnUser.uid){msg.textContent='Manager must be a different Google account than RN';await signOut(auth);return}
+    let allow=[...MANAGER_ALLOWLIST_HARDCODED];
+    try{const snap=await getDoc(doc(db,'config','managerAllowlist')); if(snap.exists()&&Array.isArray(snap.data().emails))allow=[...allow,...snap.data().emails]}catch(e){failSilent(e)}
+    if(!allow.includes(mgr.email)){msg.textContent='Not allowlisted manager - cannot cosign';await signOut(auth);return}
+    if(!rnUser||!pendingCosignId){msg.textContent='Session expired - restart cosign from RN login';await signOut(auth);inCosignFlow=false;pendingCosignId=null;show('login-screen');return}
+    currentUser=mgr; activeOwnerUid=rnUser.uid; loadEntries(); show('cosign-modal'); initCanvas();
+  }catch(e){msg.textContent=e.message||'Manager sign-in failed';failSilent(e)}
+};
+function initCanvas(){
+  const c=document.getElementById('signature-canvas'); const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height); ctx.lineWidth=2.5; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='#1e1b4b';
+  strokePoints=[]; let drawing=false;
+  const pos=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}};
+  c.onpointerdown=e=>{e.preventDefault();drawing=true;try{c.setPointerCapture(e.pointerId)}catch(_){}const p=pos(e);strokePoints.push(p);ctx.beginPath();ctx.moveTo(p.x*c.width,p.y*c.height);ctx.lineTo(p.x*c.width+0.1,p.y*c.height+0.1);ctx.stroke()};
+  c.onpointermove=e=>{if(!drawing)return;const p=pos(e);strokePoints.push(p);ctx.lineTo(p.x*c.width,p.y*c.height);ctx.stroke()};
+  const stop=()=>{drawing=false}; c.onpointerup=stop; c.onpointercancel=stop; c.onpointerleave=stop;
+  document.getElementById('sig-clear-btn').onclick=()=>{ctx.clearRect(0,0,c.width,c.height);strokePoints=[]};
+}
+document.getElementById('sig-cancel-btn').onclick=async()=>{inCosignFlow=false;pendingCosignId=null;rnUser=null;activeOwnerUid=null;currentUser=null;resetSessionState();try{await signOut(auth)}catch(e){failSilent(e)}show('login-screen')};
+document.getElementById('sig-confirm-btn').onclick=async()=>{
+  const msg=document.getElementById('cosign-msg');
+  try{
+    if(!pendingCosignId||!currentUser)return;
+    if(!strokePoints.length){msg.textContent='Please draw signature';return}
+    let signatureStoragePath=null;
+    try{const c=document.getElementById('signature-canvas');const blob=await new Promise(r=>c.toBlob(r,'image/png')); if(blob){const path=`signatures/${pendingCosignId}_${currentUser.uid}.png`; await uploadBytes(ref(storage,path),blob); signatureStoragePath=path}}catch(e){failSilent(e)}
+    const cosign={managerUid:currentUser.uid,managerEmail:currentUser.email||'',cosignedAt:serverTimestamp(),signatureStoragePath,signatureStrokePoints:strokePoints.slice(0,1000)};
+    await updateDoc(doc(db,'educationSessions',pendingCosignId),{cosign,status:'cosigned'});
+    msg.textContent='Cosigned and locked';
+    inCosignFlow=false;pendingCosignId=null;rnUser=null;activeOwnerUid=null;currentUser=null;resetSessionState();
+    await signOut(auth); show('login-screen');
+  }catch(e){msg.textContent=e.message||'Cosign failed';failSilent(e)}
+};
+async function loadAllowlist(){try{const snap=await getDoc(doc(db,'config','managerAllowlist')); if(snap.exists())document.getElementById('allowlist-editor').value=(snap.data().emails||[]).join('\n')}catch(e){failSilent(e)}}
+document.getElementById('save-allowlist-btn').onclick=async()=>{try{const emails=document.getElementById('allowlist-editor').value.split('\n').map(s=>s.trim()).filter(Boolean); await setDoc(doc(db,'config','managerAllowlist'),{emails}); alert('Allowlist saved')}catch(e){failSilent(e);alert('Save failed - check rules')}};
+function filtered(){const from=document.getElementById('exp-from').value,to=document.getElementById('exp-to').value,cat=document.getElementById('exp-cat').value;return entries.filter(e=>{const d=e.createdAt?.toDate?e.createdAt.toDate():(e.createdAt?new Date(e.createdAt):new Date()); if(from&&d<new Date(from))return false; if(to&&d>new Date(to+'T23:59:59'))return false; if(cat&&e.category!==cat)return false; return true})}
+document.getElementById('export-csv-btn').onclick=()=>{const rows=[['date','category','durationMinutes','room','unit','topic','notes','status','cosignedBy']];filtered().forEach(e=>rows.push([fmt(e.createdAt),e.category,e.durationMinutes,e.roomNumber||'',e.unit||'',e.topic||'',(e.notes||'').replace(/"/g,'""'),e.status,e.cosign?.managerEmail||'']));const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='cdes-track-export.csv';a.click()};
+document.getElementById('print-btn').onclick=()=>{const f=filtered();const{t5,t12,tw}=totals();const pa=document.getElementById('print-area');pa.innerHTML=`<h1>CDES Track Summary</h1><p>5yr: ${t5.toFixed(1)}/1000 | 12mo: ${t12.toFixed(1)}/200 | Week: ${tw.toFixed(1)}/40</p><table border="1" cellpadding="6"><tr><th>Date</th><th>Category</th><th>Minutes</th><th>Status</th></tr>${f.map(e=>`<tr><td>${escapeHtml(fmt(e.createdAt))}</td><td>${escapeHtml(e.category)}</td><td>${escapeHtml(String(e.durationMinutes))}</td><td>${escapeHtml(e.status)}</td></tr>`).join('')}</table><p>Self-tracked log - verify hours meet CDCES definitions. Zero PHI.</p>`;window.print()};
+</script>
+</body>
+</html>
