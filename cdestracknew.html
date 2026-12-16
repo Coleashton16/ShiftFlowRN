@@ -1,0 +1,2224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CDES Track" />
+  <meta name="description" content="Personal CDCES credentialing hours tracker for diabetes care and education. Zero PHI." />
+  <title>CDES Track — CDCES Hours Tracker</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#312e81'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Dynamic PWA Manifest & SVG Icon Injection (Distinct Purple/Indigo Diabetes Care & Education Icon) -->
+  <script>
+    (function injectPwaAssets() {
+      const iconSvg = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <defs>
+            <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#4f46e5"/>
+              <stop offset="100%" stop-color="#7c3aed"/>
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+          <!-- Diabetes Care Droplet -->
+          <path d="M256 96 C256 96 156 220 156 292 C156 347.2 200.8 392 256 392 C311.2 392 356 347.2 356 292 C356 220 256 96 256 96 Z" fill="#ffffff" fill-opacity="0.95"/>
+          <!-- Education / Check Emblem Inside Droplet -->
+          <path d="M214 294 L244 324 L304 256" fill="none" stroke="#4f46e5" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- Education Cap Accent -->
+          <path d="M186 146 L256 112 L326 146 L256 180 Z" fill="#c7d2fe" fill-opacity="0.9"/>
+        </svg>
+      `.trim();
+
+      const iconUrl = 'data:image/svg+xml;utf8,' + encodeURIComponent(iconSvg);
+
+      const favicon = document.createElement('link');
+      favicon.rel = 'icon';
+      favicon.type = 'image/svg+xml';
+      favicon.href = iconUrl;
+      document.head.appendChild(favicon);
+
+      const appleIcon = document.createElement('link');
+      appleIcon.rel = 'apple-touch-icon';
+      appleIcon.href = iconUrl;
+      document.head.appendChild(appleIcon);
+
+      const manifest = {
+        name: 'CDES Track',
+        short_name: 'CDES',
+        description: 'Certified Diabetes Care and Education Specialist (CDCES) Hours Tracker — Zero PHI',
+        start_url: './',
+        display: 'standalone',
+        background_color: '#f8fafc',
+        theme_color: '#4f46e5',
+        orientation: 'portrait-primary',
+        icons: [
+          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+
+      try {
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(blob);
+        document.head.appendChild(manifestLink);
+      } catch (err) {
+        console.warn('PWA manifest injection skipped:', err);
+      }
+    })();
+  </script>
+
+  <style>
+    /* Clean custom utilities & print stylesheet */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .signature-pad-container {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    .animate-pulse-soft {
+      animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    /* Print styling for CDCES Application Summary */
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      #printReportArea {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      table { page-break-inside: auto; border-collapse: collapse; width: 100%; }
+      tr { page-break-inside: avoid; page-break-after: auto; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATION CONTAINER (Replaces alert() everywhere)            -->
+  <!-- ===================================================================== -->
+  <div id="toastContainer" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. DEDICATED RN LOGIN SCREEN (Google Sign-In ONLY)                    -->
+  <!-- ===================================================================== -->
+  <section id="authGateScreen" class="min-h-screen flex flex-col justify-center items-center p-4 bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 no-print">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-7 sm:p-9 border border-indigo-100">
+      <!-- App Brand Header -->
+      <div class="flex flex-col items-center text-center mb-7">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-4">
+          <svg class="w-9 h-9 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+            <path d="M9.5 13.5l2 2 4-4"/>
+          </svg>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">CDES Track</h1>
+        <p class="text-sm text-indigo-600 font-semibold mt-0.5">CDCES Credentialing Hours Log</p>
+        <p class="text-xs text-slate-500 mt-2 leading-relaxed">
+          Track Diabetes Care &amp; Education hours toward 1,000 hrs (5-yr) and 200 hrs (12-mo) CDCES requirements.
+        </p>
+      </div>
+
+      <!-- Zero PHI Compliance Callout -->
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-6 text-xs text-amber-900 flex gap-2.5 items-start">
+        <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+        </svg>
+        <div>
+          <span class="font-bold block text-amber-950">Zero PHI Policy</span>
+          Personal credentialing documentation only. Never enter patient names, MRNs, DOBs, or other identifiers.
+        </div>
+      </div>
+
+      <!-- Google Sign-In Button (Google ONLY, No Email/Password) -->
+      <button id="rnGoogleLoginBtn" type="button"
+        class="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 font-semibold py-3.5 px-5 rounded-2xl border-2 border-slate-200 shadow-sm transition-all cursor-pointer">
+        <svg class="w-5 h-5" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+        </svg>
+        <span>Sign in with Google</span>
+      </button>
+
+      <p id="authErrorMsg" class="hidden mt-4 text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3 text-center font-medium"></p>
+
+      <div class="mt-6 pt-5 border-t border-slate-100 text-center space-y-1">
+        <p class="text-[11px] text-slate-400">Google Sign-In required. Entries are immutable once saved.</p>
+        <p class="text-[11px] text-slate-400">Self-tracked log — verify hours meet CDCES definitions.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 2. DEDICATED MANAGER COSIGN OVERLAY (Separate Google Auth + Canvas)   -->
+  <!-- ===================================================================== -->
+  <section id="managerCosignOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-sm overflow-y-auto p-4 flex items-center justify-center no-print">
+    <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-violet-200 overflow-hidden my-auto">
+      <!-- Header -->
+      <div class="bg-gradient-to-r from-violet-700 to-indigo-700 px-6 py-5 text-white flex items-center justify-between">
+        <div>
+          <span class="text-[11px] uppercase tracking-wider font-bold text-violet-200">Supervisor Verification</span>
+          <h2 class="text-lg font-bold">Manager Cosign</h2>
+        </div>
+        <button id="cancelManagerCosignBtn" type="button" class="text-violet-100 hover:text-white bg-white/10 hover:bg-white/20 rounded-xl px-3 py-1.5 text-xs font-semibold transition">
+          Cancel
+        </button>
+      </div>
+
+      <!-- Step A: Separate Manager Google Login Screen -->
+      <div id="managerLoginStep" class="p-6 space-y-5">
+        <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-4 text-sm text-indigo-950">
+          <p class="font-semibold mb-1">Session Pending Cosign:</p>
+          <div id="cosignPreviewSummary" class="text-xs text-indigo-800 space-y-1"></div>
+        </div>
+
+        <div class="text-xs text-slate-600 space-y-2 leading-relaxed">
+          <p><strong>Hand device to Manager:</strong> Manager must sign in with their own allowlisted Google account on this device.</p>
+          <p class="text-slate-500">The RN account will be signed out for verification. You can switch back to the RN account immediately after cosigning.</p>
+        </div>
+
+        <button id="managerGoogleLoginBtn" type="button"
+          class="w-full flex items-center justify-center gap-3 bg-violet-600 hover:bg-violet-700 active:scale-[0.99] text-white font-semibold py-3.5 px-5 rounded-2xl shadow-md shadow-violet-500/20 transition cursor-pointer">
+          <svg class="w-5 h-5 bg-white rounded-full p-0.5" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+          </svg>
+          <span>Sign in as Manager (Google)</span>
+        </button>
+
+        <p id="managerAuthError" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3 font-medium"></p>
+      </div>
+
+      <!-- Step B: Manager Signature Canvas -->
+      <div id="managerSignStep" class="hidden p-6 space-y-4">
+        <div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-2.5">
+          <div class="text-xs">
+            <span class="text-emerald-700 font-bold block">Verified Manager</span>
+            <span id="verifiedManagerEmail" class="text-emerald-900 font-medium"></span>
+          </div>
+          <span class="text-[11px] font-bold bg-emerald-600 text-white px-2.5 py-1 rounded-full">Allowlisted</span>
+        </div>
+
+        <div id="cosignVerifyDetails" class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-700 space-y-1"></div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-bold text-slate-700">Draw Manager Signature (Finger or Mouse)</label>
+            <button id="clearSignatureBtn" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded-lg hover:bg-indigo-50 transition">
+              Clear Pad
+            </button>
+          </div>
+          <div class="signature-pad-container relative w-full h-44 bg-white border-2 border-dashed border-indigo-300 rounded-2xl overflow-hidden">
+            <canvas id="signatureCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+            <span id="sigPlaceholder" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+              Sign here to attest session hours
+            </span>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-500 bg-slate-100 rounded-xl p-3 leading-relaxed">
+          <strong>Workflow Signature Disclaimer:</strong> This signature verifies manager presence on-device via separate Google login at cosign time. It is an internal workflow attestation for CDCES hour documentation, not a legally binding e-signature. Once confirmed, this entry is permanently locked.
+        </p>
+
+        <div class="flex gap-3 pt-1">
+          <button id="confirmCosignBtn" type="button"
+            class="flex-1 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold py-3.5 px-5 rounded-2xl shadow-md shadow-indigo-500/20 transition cursor-pointer">
+            Confirm &amp; Lock Cosign
+          </button>
+        </div>
+      </div>
+
+      <!-- Step C: Cosign Complete -> Switch Back to RN -->
+      <div id="managerCompleteStep" class="hidden p-6 text-center space-y-4">
+        <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
+          <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Session Cosigned &amp; Locked</h3>
+          <p class="text-xs text-slate-500 mt-1">Server timestamp and manager attestation recorded immutably.</p>
+        </div>
+        <button id="switchBackToRnBtn" type="button"
+          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 px-5 rounded-2xl shadow-md transition cursor-pointer">
+          Sign Out Manager &amp; Switch Back to RN
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 3. MAIN APPLICATION SHELL (Visible Only When Authenticated)           -->
+  <!-- ===================================================================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col pb-20 md:pb-6">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 no-print">
+      <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+              <path d="M9.5 13.5l2 2 4-4"/>
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-base font-extrabold text-slate-900 leading-tight">CDES Track</h1>
+            <p id="headerUserEmail" class="text-[11px] text-slate-500 truncate"></p>
+          </div>
+        </div>
+
+        <!-- Desktop Nav Links -->
+        <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-2xl">
+          <button data-tab="dashboard" class="nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition">Dashboard</button>
+          <button data-tab="log" class="nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition">Log Hours</button>
+          <button data-tab="sessions" class="nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition">Sessions</button>
+          <button data-tab="export" class="nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition">Export</button>
+          <button data-tab="settings" class="nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition">Settings</button>
+        </nav>
+
+        <!-- Status & Sign Out -->
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="offlineBadge" class="hidden text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">Offline</span>
+          <button id="signOutBtn" type="button"
+            class="text-xs font-semibold text-slate-600 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 px-3 py-2 rounded-xl transition cursor-pointer">
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Offline Queue Sync Banner -->
+    <div id="offlineQueueBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5 no-print">
+      <div class="max-w-5xl mx-auto flex items-center justify-between gap-3 text-xs text-amber-900">
+        <span id="offlineQueueText" class="font-medium"></span>
+        <button id="syncQueueNowBtn" type="button" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1.5 rounded-xl shrink-0">
+          Sync Now
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Timer Floating Strip (Visible across tabs if timer running) -->
+    <div id="activeTimerStrip" class="hidden bg-indigo-600 text-white px-4 py-2.5 no-print">
+      <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-pulse-soft"></span>
+          <span>Session Timer Running:</span>
+          <span id="stripTimerClock" class="font-mono font-bold text-base">00:00:00</span>
+        </div>
+        <button id="goToActiveTimerBtn" type="button" class="bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold px-3.5 py-1.5 rounded-xl">
+          Finish &amp; Save
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-6">
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: DASHBOARD                                                  -->
+      <!-- ================================================================= -->
+      <section id="tab-dashboard" class="tab-panel space-y-5 no-print">
+        <!-- Quick Action Hero (Tap 1 of 3-Tap Log) -->
+        <div class="bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 rounded-3xl p-5 sm:p-6 text-white shadow-lg shadow-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span class="inline-block text-[11px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-1 rounded-full mb-2">CDCES Progress</span>
+            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">Diabetes Care &amp; Education Log</h2>
+            <p class="text-xs sm:text-sm text-indigo-100 mt-1">Zero PHI • Immutable Server-Timestamped Records</p>
+          </div>
+          <div class="flex gap-2.5">
+            <button id="quickStartTimerBtn" type="button"
+              class="flex-1 sm:flex-none bg-white text-indigo-700 hover:bg-indigo-50 font-bold text-sm px-5 py-3 rounded-2xl shadow-sm transition cursor-pointer flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <span>Start Timer</span>
+            </button>
+            <button id="quickManualLogBtn" type="button"
+              class="flex-1 sm:flex-none bg-indigo-500/40 hover:bg-indigo-500/60 border border-white/25 text-white font-bold text-sm px-4 py-3 rounded-2xl transition cursor-pointer">
+              Manual Log
+            </button>
+          </div>
+        </div>
+
+        <!-- Weekly 40h Warning Banner -->
+        <div id="weeklyCapWarning" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3 text-xs text-rose-900">
+          <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+          </svg>
+          <div>
+            <p class="font-bold text-rose-950">Weekly 40-Hour CDCES Cap Exceeded</p>
+            <p class="mt-0.5">You have logged <span id="weeklyCapWarningHrs" class="font-bold"></span> hours this week. CDCES allows a maximum of 40 hours per week toward the 1,000-hour requirement.</p>
+          </div>
+        </div>
+
+        <!-- 3 Core CDCES Requirement Metric Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <!-- Past 5 Years / 1,000 hrs -->
+          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Past 5 Years</span>
+              <span id="pct5yr" class="text-xs font-extrabold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">0%</span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="hrs5yr" class="text-3xl font-extrabold text-slate-900">0.0</span>
+              <span class="text-sm font-semibold text-slate-400">/ 1,000 hrs</span>
+            </div>
+            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
+              <div id="bar5yr" class="bg-gradient-to-r from-indigo-500 to-violet-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Last 12 Months / 200 hrs -->
+          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Last 12 Months</span>
+              <span id="pct12mo" class="text-xs font-extrabold text-violet-600 bg-violet-50 px-2.5 py-0.5 rounded-full">0%</span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="hrs12mo" class="text-3xl font-extrabold text-slate-900">0.0</span>
+              <span class="text-sm font-semibold text-slate-400">/ 200 hrs</span>
+            </div>
+            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
+              <div id="bar12mo" class="bg-gradient-to-r from-violet-500 to-purple-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- This Week / 40 hrs max -->
+          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">This Week (Sun–Sat)</span>
+              <span id="statusWeekBadge" class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">Within Cap</span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="hrsWeek" class="text-3xl font-extrabold text-slate-900">0.0</span>
+              <span class="text-sm font-semibold text-slate-400">/ 40 max</span>
+            </div>
+            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
+              <div id="barWeek" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cosign Status & Category Breakdown -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Category Breakdown -->
+          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-800 mb-4">Hours by CDCES Category (5-Yr Window)</h3>
+            <div id="categoryBreakdownList" class="space-y-3.5"></div>
+          </div>
+
+          <!-- Cosign Summary & Recent Pending -->
+          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800 mb-4">Verification Summary</h3>
+              <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-3.5">
+                  <span class="text-[11px] font-bold text-emerald-700 uppercase">Cosigned</span>
+                  <p id="statCosignedCount" class="text-2xl font-extrabold text-emerald-900 mt-0.5">0</p>
+                  <p id="statCosignedHrs" class="text-xs text-emerald-700 font-medium">0.0 hrs</p>
+                </div>
+                <div class="bg-amber-50 border border-amber-100 rounded-2xl p-3.5">
+                  <span class="text-[11px] font-bold text-amber-700 uppercase">Pending Cosign</span>
+                  <p id="statPendingCount" class="text-2xl font-extrabold text-amber-900 mt-0.5">0</p>
+                  <p id="statPendingHrs" class="text-xs text-amber-700 font-medium">0.0 hrs</p>
+                </div>
+              </div>
+            </div>
+            <button id="viewPendingSessionsBtn" type="button"
+              class="w-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-semibold text-xs py-3 rounded-2xl transition cursor-pointer">
+              Review All Sessions &amp; Manager Cosigns &rarr;
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 2: LOG HOURS (3-Tap Flow: Timer or Manual)                    -->
+      <!-- ================================================================= -->
+      <section id="tab-log" class="tab-panel hidden space-y-5 no-print">
+        <div class="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/80 shadow-sm max-w-2xl mx-auto">
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">Log Diabetes Education</h2>
+              <p class="text-xs text-slate-500">Server-confirmed timestamps • Immutable once saved</p>
+            </div>
+            <!-- Mode Switcher -->
+            <div class="flex bg-slate-100 p-1 rounded-2xl">
+              <button id="modeTimerBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-sm transition">Timer</button>
+              <button id="modeManualBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 transition">Manual</button>
+            </div>
+          </div>
+
+          <!-- Zero PHI Reminder -->
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-5 text-xs text-amber-900 font-medium">
+            <strong>Zero PHI:</strong> Do NOT enter patient name, MRN, DOB, or identifiable details.
+          </div>
+
+          <!-- TIMER MODE PANEL -->
+          <div id="timerModePanel" class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-5 mb-5 text-center space-y-3">
+            <div id="timerDisplay" class="font-mono text-4xl sm:text-5xl font-extrabold text-indigo-950 tracking-tight">00:00:00</div>
+            <p id="timerStatusText" class="text-xs text-indigo-700 font-medium">Ready to track session</p>
+            <div class="flex justify-center gap-3 pt-1">
+              <button id="startTimerBtn" type="button"
+                class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-6 py-3 rounded-2xl shadow-md shadow-indigo-500/20 transition cursor-pointer">
+                Start Timer
+              </button>
+              <button id="stopTimerBtn" type="button" disabled
+                class="hidden bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-bold text-sm px-6 py-3 rounded-2xl shadow-md transition cursor-pointer">
+                Stop Timer
+              </button>
+              <button id="resetTimerBtn" type="button"
+                class="hidden bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-semibold text-xs px-4 py-3 rounded-2xl transition cursor-pointer">
+                Discard
+              </button>
+            </div>
+          </div>
+
+          <!-- MANUAL DURATION PANEL -->
+          <div id="manualModePanel" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-5 space-y-3">
+            <label class="block text-xs font-bold text-slate-700">Manual Duration Attestation (Max 16 hrs / entry)</label>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <span class="text-[11px] text-slate-500 font-semibold block mb-1">Hours (0–16)</span>
+                <input id="manualHoursInput" type="number" min="0" max="16" value="0"
+                  class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <span class="text-[11px] text-slate-500 font-semibold block mb-1">Minutes (0–59)</span>
+                <input id="manualMinutesInput" type="number" min="0" max="59" value="30"
+                  class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <!-- Quick Preset Pills -->
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" data-preset-min="15" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl">15m</button>
+              <button type="button" data-preset-min="30" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl">30m</button>
+              <button type="button" data-preset-min="45" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl">45m</button>
+              <button type="button" data-preset-min="60" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl">1 hr</button>
+              <button type="button" data-preset-min="120" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl">2 hrs</button>
+            </div>
+          </div>
+
+          <!-- Required Category Selection (Tap 2) -->
+          <div class="mb-5">
+            <label class="block text-xs font-bold text-slate-700 mb-2">CDCES Activity Category <span class="text-rose-500">*</span></label>
+            <div id="categorySelectorGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button type="button" data-category="individual education" class="cat-pill text-left p-3.5 rounded-2xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 font-bold text-xs transition cursor-pointer">
+                Individual Education
+                <span class="block text-[11px] font-normal text-indigo-700 mt-0.5">1-on-1 bedside / patient &amp; family teaching</span>
+              </button>
+              <button type="button" data-category="group education" class="cat-pill text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs transition cursor-pointer">
+                Group Education
+                <span class="block text-[11px] font-normal text-slate-500 mt-0.5">Structured class or group diabetes session</span>
+              </button>
+              <button type="button" data-category="care coordination" class="cat-pill text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs transition cursor-pointer">
+                Care Coordination
+                <span class="block text-[11px] font-normal text-slate-500 mt-0.5">Discharge planning, insulin transition, referrals</span>
+              </button>
+              <button type="button" data-category="other DCE activity" class="cat-pill text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs transition cursor-pointer">
+                Other DCE Activity
+                <span class="block text-[11px] font-normal text-slate-500 mt-0.5">Curriculum, staff diabetes education, QI</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Optional Details (Collapsible or Compact) -->
+          <div class="space-y-4 mb-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="inputUnit" class="block text-xs font-bold text-slate-700 mb-1">Unit (Optional)</label>
+                <input id="inputUnit" type="text" maxlength="30" placeholder="e.g., PCU"
+                  class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="inputRoom" class="block text-xs font-bold text-slate-700 mb-1">Room # (Optional, max 10 chars)</label>
+                <input id="inputRoom" type="text" maxlength="10" placeholder="Leave blank if unsure"
+                  class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <p id="roomPhiWarning" class="text-[11px] text-amber-700 mt-1 leading-snug">
+                  Sensitive: Room # combined with date/time &amp; diabetes education may be re-identifiable. Leave blank unless required.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label for="inputTopic" class="block text-xs font-bold text-slate-700 mb-1">Education Topic (Optional)</label>
+              <input id="inputTopic" type="text" maxlength="100" placeholder="e.g., Basal-bolus insulin pen teaching, hypoglycemia survival skills"
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="inputNotes" class="block text-xs font-bold text-slate-700">De-Identified Notes (Optional, max 500 chars)</label>
+                <span id="notesCharCount" class="text-[11px] text-slate-400">0 / 500</span>
+              </div>
+              <textarea id="inputNotes" rows="3" maxlength="500" placeholder="De-identified summary only (NO patient name, MRN, DOB, or identifiers)..."
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+          </div>
+
+          <!-- Save Button (Tap 3) -->
+          <button id="saveSessionBtn" type="button"
+            class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 active:scale-[0.99] text-white font-bold py-4 px-6 rounded-2xl shadow-lg shadow-indigo-500/25 transition cursor-pointer">
+            Save Immutable Session Record
+          </button>
+          <p class="text-[11px] text-center text-slate-400 mt-2.5">
+            IP recorded server-side only if Cloud Function deployed. Entries cannot be edited or deleted after saving.
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 3: SESSIONS LIST (Chronological + Cosign Action)              -->
+      <!-- ================================================================= -->
+      <section id="tab-sessions" class="tab-panel hidden space-y-4 no-print">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Education Sessions</h2>
+            <p class="text-xs text-slate-500">Server-confirmed chronological log • Tap a pending entry for Manager Cosign</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="sessionStatusFilter" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all">All Statuses</option>
+              <option value="pending-cosign">Pending Cosign</option>
+              <option value="cosigned">Cosigned</option>
+            </select>
+            <select id="sessionCategoryFilter" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all">All Categories</option>
+              <option value="individual education">Individual Education</option>
+              <option value="group education">Group Education</option>
+              <option value="care coordination">Care Coordination</option>
+              <option value="other DCE activity">Other DCE Activity</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="sessionsListContainer" class="space-y-3">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 4: EXPORT (CSV & Printable CDCES Summary)                     -->
+      <!-- ================================================================= -->
+      <section id="tab-export" class="tab-panel hidden space-y-5">
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm no-print">
+          <h2 class="text-lg font-extrabold text-slate-900 mb-1">Export CDCES Documentation</h2>
+          <p class="text-xs text-slate-500 mb-5">Computed dynamically from immutable server-timestamped entries.</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-5">
+            <div>
+              <label for="exportStartDate" class="block text-[11px] font-bold text-slate-600 mb-1">Start Date</label>
+              <input id="exportStartDate" type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold" />
+            </div>
+            <div>
+              <label for="exportEndDate" class="block text-[11px] font-bold text-slate-600 mb-1">End Date</label>
+              <input id="exportEndDate" type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold" />
+            </div>
+            <div>
+              <label for="exportCategory" class="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
+              <select id="exportCategory" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold">
+                <option value="all">All Categories</option>
+                <option value="individual education">Individual Education</option>
+                <option value="group education">Group Education</option>
+                <option value="care coordination">Care Coordination</option>
+                <option value="other DCE activity">Other DCE Activity</option>
+              </select>
+            </div>
+            <div>
+              <label for="exportStatus" class="block text-[11px] font-bold text-slate-600 mb-1">Cosign Status</label>
+              <select id="exportStatus" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold">
+                <option value="all">All Entries</option>
+                <option value="cosigned">Cosigned Only</option>
+                <option value="pending-cosign">Pending Only</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-3">
+            <button id="downloadCsvBtn" type="button"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-5 py-3 rounded-2xl shadow-sm transition cursor-pointer">
+              Download CSV
+            </button>
+            <button id="printSummaryBtn" type="button"
+              class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs px-5 py-3 rounded-2xl shadow-sm transition cursor-pointer">
+              Print / Save PDF Summary
+            </button>
+          </div>
+        </div>
+
+        <!-- Printable Report Preview -->
+        <div id="printReportArea" class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
+          <div class="border-b border-slate-200 pb-4 mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <h3 class="text-lg font-extrabold text-slate-900">CDES Track — CDCES Hours Summary</h3>
+              <p id="printMetaOwner" class="text-xs text-slate-600 mt-0.5"></p>
+              <p id="printMetaRange" class="text-xs text-slate-500"></p>
+            </div>
+            <div class="text-left sm:text-right">
+              <span class="text-[11px] uppercase font-bold text-slate-400 block">Filtered Total</span>
+              <span id="printFilteredTotal" class="text-2xl font-extrabold text-indigo-700">0.00 hrs</span>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b-2 border-slate-200 text-slate-500 uppercase text-[10px]">
+                  <th class="py-2 pr-3">Server Date/Time</th>
+                  <th class="py-2 pr-3">Category</th>
+                  <th class="py-2 pr-3">Duration</th>
+                  <th class="py-2 pr-3">Unit / Room / Topic</th>
+                  <th class="py-2 pr-3">Status &amp; Cosign</th>
+                </tr>
+              </thead>
+              <tbody id="printTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <p class="text-[10px] text-slate-400 mt-6 pt-3 border-t border-slate-100">
+            Self-tracked log — verify hours meet CDCES definitions. Zero PHI. Workflow manager cosignatures verify supervisor presence via Google authentication on-device.
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 5: SETTINGS (Manager Allowlist, Categories, Disclaimer)       -->
+      <!-- ================================================================= -->
+      <section id="tab-settings" class="tab-panel hidden space-y-5 no-print max-w-2xl mx-auto">
+        <!-- Manager Allowlist Editor -->
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+          <h2 class="text-base font-extrabold text-slate-900 mb-1">Manager Cosign Allowlist</h2>
+          <p class="text-xs text-slate-500 mb-4">
+            Only Google accounts listed here can cosign your pending entries. Stored in Firestore <code class="bg-slate-100 px-1.5 py-0.5 rounded">appConfig/settings</code>.
+          </p>
+
+          <div class="flex gap-2 mb-4">
+            <input id="newManagerEmailInput" type="email" placeholder="manager@hospital.org"
+              class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="addManagerEmailBtn" type="button"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition cursor-pointer shrink-0">
+              Add Email
+            </button>
+          </div>
+
+          <ul id="managerAllowlistUl" class="space-y-2"></ul>
+          <p id="allowlistOwnerHint" class="text-[11px] text-slate-400 mt-3"></p>
+        </div>
+
+        <!-- CDCES Categories Reference -->
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+          <h3 class="text-base font-extrabold text-slate-900 mb-3">CDCES Activity Categories</h3>
+          <ul class="space-y-2.5 text-xs text-slate-600">
+            <li class="p-3 bg-slate-50 rounded-2xl"><strong class="text-slate-900 block">Individual Education</strong> Direct 1-on-1 diabetes self-management education and support (DSMES) with patients/families.</li>
+            <li class="p-3 bg-slate-50 rounded-2xl"><strong class="text-slate-900 block">Group Education</strong> Structured group diabetes classes or family education sessions.</li>
+            <li class="p-3 bg-slate-50 rounded-2xl"><strong class="text-slate-900 block">Care Coordination</strong> Diabetes discharge planning, medication/insulin transitions, CGM/pump follow-up coordination.</li>
+            <li class="p-3 bg-slate-50 rounded-2xl"><strong class="text-slate-900 block">Other DCE Activity</strong> Curriculum development, clinical staff diabetes education, diabetes quality improvement.</li>
+          </ul>
+        </div>
+
+        <!-- Compliance, Integrity & IP Disclaimer -->
+        <div class="bg-slate-100 border border-slate-200 rounded-3xl p-5 text-xs text-slate-600 space-y-2">
+          <p class="font-bold text-slate-900">Disclaimer &amp; Data Integrity</p>
+          <p><strong>Self-tracked log - verify hours meet CDCES definitions. Zero PHI.</strong></p>
+          <p>IP recorded server-side only if Cloud Function deployed. Client browsers cannot reliably read public IP addresses, and hospital NAT/VPN IPs are shared across devices.</p>
+          <p>Immutability is enforced by Firestore and Storage Security Rules (create-only for RN, one-time cosign update for allowlisted managers, deny-all delete). Note that Firebase project owners retain console administrative privileges.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex justify-around items-center no-print">
+      <button data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-[10px] font-bold text-indigo-600">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0h6"/></svg>
+        <span>Home</span>
+      </button>
+      <button data-tab="log" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-[10px] font-bold text-slate-500">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        <span>Log</span>
+      </button>
+      <button data-tab="sessions" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-[10px] font-bold text-slate-500">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <span>Sessions</span>
+      </button>
+      <button data-tab="export" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-[10px] font-bold text-slate-500">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        <span>Export</span>
+      </button>
+      <button data-tab="settings" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-[10px] font-bold text-slate-500">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC (Firebase Modular SDK v11+ ONLY)                    -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      query,
+      where,
+      onSnapshot,
+      serverTimestamp
+    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+    import {
+      getStorage,
+      ref as storageRef,
+      uploadBytes
+    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js';
+
+    /**
+     * =========================================================================
+     * DEDICATED CDES TRACK FIREBASE PROJECT CONFIGURATION
+     * Standalone project: cdestrack (No other Firebase app initialized)
+     * =========================================================================
+     */
+    const firebaseConfig = {
+      apiKey: "AIzaSyAqsNwNncf0kyl75LcLJ6yyNTrR87tmzXQ",
+      authDomain: "cdestrack.firebaseapp.com",
+      projectId: "cdestrack",
+      storageBucket: "cdestrack.firebasestorage.app",
+      messagingSenderId: "216974117722",
+      appId: "1:216974117722:web:1c771017ca3e9faa990163"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    /**
+     * =========================================================================
+     * CONFIG & CONSTANTS
+     * TODO: Edit HARDCODED_MANAGER_ALLOWLIST with your unit manager Google emails
+     *       (Also configurable at runtime in Settings -> appConfig/settings)
+     * =========================================================================
+     */
+    const HARDCODED_MANAGER_ALLOWLIST = [
+      // TODO: Replace with real manager Google email addresses (lowercase)
+      'manager.demo@example.com'
+    ];
+
+    const CDCES_CATEGORIES = [
+      'individual education',
+      'group education',
+      'care coordination',
+      'other DCE activity'
+    ];
+
+    const MAX_DURATION_MINUTES = 16 * 60; // 16 hours hard cap per entry
+    const WEEKLY_MAX_HOURS = 40;
+    const FIVE_YEAR_GOAL_HOURS = 1000;
+    const TWELVE_MONTH_GOAL_HOURS = 200;
+
+    /**
+     * NOTE ON INTEGRITY / IMMUTABILITY:
+     * Hiding Edit and Delete buttons in the UI is NOT true immutability.
+     * True enforcement happens in Firestore Security Rules & Storage Security Rules
+     * (provided in firestore.rules and storage.rules). Even with strict rules,
+     * Firebase Project Owners retain console-level administrative delete access.
+     */
+
+    // =========================================================================
+    // IN-MEMORY APPLICATION STATE (Cleared completely on sign-out)
+    // =========================================================================
+    const state = {
+      user: null,
+      sessions: [],
+      unsubscribeSessions: null,
+      allowlist: [...HARDCODED_MANAGER_ALLOWLIST],
+      configOwnerUid: null,
+      activeTab: 'dashboard',
+      logMode: 'timer', // 'timer' | 'manual'
+      selectedCategory: 'individual education',
+      // Timer state (client clock used ONLY for elapsed duration calculation; official timestamps use serverTimestamp())
+      timerRunning: false,
+      timerStartMs: null,
+      timerElapsedMs: 0,
+      timerIntervalId: null,
+      // Manager Cosign flow state
+      cosignFlowActive: false,
+      cosignTargetSession: null,
+      cosignManagerUser: null,
+      // Offline queue count
+      offlineQueueCount: 0
+    };
+
+    // =========================================================================
+    // SECURITY & UTILITY HELPERS
+    // =========================================================================
+
+    /** Strictly escape all user-supplied text before rendering into HTML */
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /** Custom Toast Notification (Never use alert() or confirm()) */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-700 text-white border-rose-600'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg border text-xs font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 4000);
+    }
+
+    /** Format Firestore Timestamp safely (shows pending indicator if not yet server-confirmed) */
+    function formatServerTimestamp(ts) {
+      if (!ts) return 'Pending server time…';
+      try {
+        const d = typeof ts.toDate === 'function' ? ts.toDate() : new Date(ts);
+        return d.toLocaleString(undefined, {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit'
+        });
+      } catch {
+        return 'Pending server time…';
+      }
+    }
+
+    /** Convert Firestore Timestamp to JS Date or null */
+    function toJsDate(ts) {
+      if (!ts) return null;
+      if (typeof ts.toDate === 'function') return ts.toDate();
+      if (ts instanceof Date) return ts;
+      return null;
+    }
+
+    /** Format minutes as "Xh Ym" */
+    function formatDuration(minutes) {
+      const m = Math.max(0, Math.round(Number(minutes) || 0));
+      const h = Math.floor(m / 60);
+      const rem = m % 60;
+      if (h === 0) return `${rem}m`;
+      if (rem === 0) return `${h}h`;
+      return `${h}h ${rem}m`;
+    }
+
+    /** Format milliseconds as HH:MM:SS */
+    function formatClock(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    /** Start of current week (Sunday 00:00:00 local) */
+    function getStartOfCurrentWeek() {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+      start.setHours(0, 0, 0, 0);
+      return start;
+    }
+
+    // =========================================================================
+    // OFFLINE QUEUE (IndexedDB — scoped by ownerUid, never backdates time)
+    // =========================================================================
+    const IDB_NAME = 'cdes_track_offline_queue_v1';
+    const IDB_STORE = 'pendingCreates';
+
+    function openOfflineDb() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const idb = req.result;
+          if (!idb.objectStoreNames.contains(IDB_STORE)) {
+            idb.createObjectStore(IDB_STORE, { keyPath: 'localId' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function enqueueOfflineSession(payload) {
+      const idb = await openOfflineDb();
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put({
+          localId: crypto.randomUUID(),
+          queuedAtNotice: 'Will receive Firestore serverTimestamp() on sync',
+          payload
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getQueuedSessionsForUser(uid) {
+      try {
+        const idb = await openOfflineDb();
+        return await new Promise((resolve, reject) => {
+          const tx = idb.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).getAll();
+          req.onsuccess = () => {
+            const items = (req.result || []).filter((item) => item.payload?.ownerUid === uid);
+            resolve(items);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      } catch {
+        return [];
+      }
+    }
+
+    async function removeQueuedSession(localId) {
+      const idb = await openOfflineDb();
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(localId);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function refreshOfflineQueueBanner() {
+      const banner = document.getElementById('offlineQueueBanner');
+      const text = document.getElementById('offlineQueueText');
+      if (!state.user) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const queued = await getQueuedSessionsForUser(state.user.uid);
+      state.offlineQueueCount = queued.length;
+      if (queued.length > 0) {
+        text.textContent = `${queued.length} offline session(s) queued. Will sync with Firestore serverTimestamp() when online.`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    async function syncOfflineQueue() {
+      if (!navigator.onLine || !state.user || state.cosignFlowActive) return;
+      const queued = await getQueuedSessionsForUser(state.user.uid);
+      if (queued.length === 0) return;
+
+      let synced = 0;
+      for (const item of queued) {
+        try {
+          // NEVER backdate with client time — always assign serverTimestamp() on sync
+          const docPayload = {
+            ...item.payload,
+            startTime: serverTimestamp(),
+            endTime: serverTimestamp(),
+            createdAt: serverTimestamp()
+          };
+          await addDoc(collection(db, 'educationSessions'), docPayload);
+          await removeQueuedSession(item.localId);
+          synced++;
+        } catch (err) {
+          console.warn('Offline queue sync paused:', err);
+          break;
+        }
+      }
+      if (synced > 0) {
+        showToast(`Synced ${synced} queued session(s) with server timestamps.`, 'success');
+      }
+      await refreshOfflineQueueBanner();
+    }
+
+    // =========================================================================
+    // AUTHENTICATION (Google Sign-In ONLY + Safe State Clearing)
+    // =========================================================================
+    function createGoogleProvider() {
+      const provider = new GoogleAuthProvider();
+      // Force account picker every time so RN and Manager can switch cleanly on shared devices
+      provider.setCustomParameters({ prompt: 'select_account' });
+      return provider;
+    }
+
+    function clearLocalState() {
+      if (state.unsubscribeSessions) {
+        state.unsubscribeSessions();
+        state.unsubscribeSessions = null;
+      }
+      stopTimerInterval();
+      state.user = null;
+      state.sessions = [];
+      state.timerRunning = false;
+      state.timerStartMs = null;
+      state.timerElapsedMs = 0;
+      document.getElementById('sessionsListContainer').innerHTML = '';
+      document.getElementById('printTableBody').innerHTML = '';
+      document.getElementById('headerUserEmail').textContent = '';
+      updateTimerUi();
+    }
+
+    document.getElementById('rnGoogleLoginBtn').addEventListener('click', async () => {
+      const errEl = document.getElementById('authErrorMsg');
+      errEl.classList.add('hidden');
+      try {
+        await signInWithPopup(auth, createGoogleProvider());
+      } catch (err) {
+        console.error('Google Sign-In failed:', err);
+        errEl.textContent = err?.message || 'Google Sign-In was cancelled or failed. Please try again.';
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('signOutBtn').addEventListener('click', async () => {
+      try {
+        clearLocalState();
+        await signOut(auth);
+        showToast('Signed out cleanly. Local state cleared.', 'info');
+      } catch (err) {
+        console.error('Sign out error:', err);
+        showToast('Sign-out encountered an error.', 'error');
+      }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      // If we are actively inside the Manager Cosign flow, let the cosign controller handle auth state
+      if (state.cosignFlowActive) return;
+
+      const authGate = document.getElementById('authGateScreen');
+      const appShell = document.getElementById('appShell');
+
+      if (!user) {
+        clearLocalState();
+        authGate.classList.remove('hidden');
+        appShell.classList.add('hidden');
+        return;
+      }
+
+      state.user = user;
+      document.getElementById('headerUserEmail').textContent = user.email || user.uid;
+      authGate.classList.add('hidden');
+      appShell.classList.remove('hidden');
+
+      await loadAllowlistConfig();
+      subscribeToUserSessions(user.uid);
+      await refreshOfflineQueueBanner();
+      if (navigator.onLine) {
+        syncOfflineQueue();
+      }
+    });
+
+    // =========================================================================
+    // FIRESTORE DATA: ALLOWLIST CONFIG & EDUCATION SESSIONS
+    // =========================================================================
+    async function loadAllowlistConfig() {
+      try {
+        const snap = await getDoc(doc(db, 'appConfig', 'settings'));
+        if (snap.exists()) {
+          const data = snap.data();
+          const remoteList = Array.isArray(data.allowlistedManagers) ? data.allowlistedManagers : [];
+          state.allowlist = Array.from(new Set([
+            ...HARDCODED_MANAGER_ALLOWLIST.map((e) => e.toLowerCase()),
+            ...remoteList.map((e) => String(e).trim().toLowerCase()).filter(Boolean)
+          ]));
+          state.configOwnerUid = data.ownerUid || null;
+        } else {
+          state.allowlist = [...HARDCODED_MANAGER_ALLOWLIST.map((e) => e.toLowerCase())];
+          state.configOwnerUid = state.user?.uid || null;
+        }
+      } catch (err) {
+        console.warn('Could not read appConfig/settings (using fallback allowlist):', err);
+        state.allowlist = [...HARDCODED_MANAGER_ALLOWLIST.map((e) => e.toLowerCase())];
+      }
+      renderAllowlistSettings();
+    }
+
+    function subscribeToUserSessions(uid) {
+      if (state.unsubscribeSessions) {
+        state.unsubscribeSessions();
+        state.unsubscribeSessions = null;
+      }
+      try {
+        // Simple single-field query (no compound index required); sort chronologically in memory
+        const q = query(collection(db, 'educationSessions'), where('ownerUid', '==', uid));
+        state.unsubscribeSessions = onSnapshot(
+          q,
+          (snapshot) => {
+            const list = [];
+            snapshot.forEach((docSnap) => {
+              list.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            // Sort newest first using server createdAt
+            list.sort((a, b) => {
+              const da = toJsDate(a.createdAt)?.getTime() || Date.now();
+              const dbTime = toJsDate(b.createdAt)?.getTime() || Date.now();
+              return dbTime - da;
+            });
+            state.sessions = list;
+            renderDashboard();
+            renderSessionsList();
+            renderExportPreview();
+          },
+          (err) => {
+            console.error('Firestore educationSessions listener error:', err);
+            showToast('Unable to sync sessions. Verify Firestore rules are deployed.', 'warning');
+          }
+        );
+      } catch (err) {
+        console.error('Failed to subscribe to sessions:', err);
+      }
+    }
+
+    // =========================================================================
+    // DASHBOARD CALCULATIONS (Computed on read — never a mutable counter)
+    // =========================================================================
+    function renderDashboard() {
+      const now = new Date();
+      const fiveYearsAgo = new Date(now.getFullYear() - 5, now.getMonth(), now.getDate());
+      const twelveMonthsAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+      const startOfWeek = getStartOfCurrentWeek();
+
+      let min5yr = 0;
+      let min12mo = 0;
+      let minWeek = 0;
+      let cosignedCount = 0;
+      let cosignedMin = 0;
+      let pendingCount = 0;
+      let pendingMin = 0;
+
+      const catMinutes = {};
+      CDCES_CATEGORIES.forEach((c) => (catMinutes[c] = { minutes: 0, count: 0 }));
+
+      for (const s of state.sessions) {
+        const dur = Math.max(0, Number(s.durationMinutes) || 0);
+        const createdDate = toJsDate(s.createdAt) || now;
+
+        if (createdDate >= fiveYearsAgo) {
+          min5yr += dur;
+          if (catMinutes[s.category]) {
+            catMinutes[s.category].minutes += dur;
+            catMinutes[s.category].count += 1;
+          }
+        }
+        if (createdDate >= twelveMonthsAgo) {
+          min12mo += dur;
+        }
+        if (createdDate >= startOfWeek) {
+          minWeek += dur;
+        }
+
+        if (s.status === 'cosigned' && s.cosign) {
+          cosignedCount++;
+          cosignedMin += dur;
+        } else {
+          pendingCount++;
+          pendingMin += dur;
+        }
+      }
+
+      const hrs5yr = min5yr / 60;
+      const hrs12mo = min12mo / 60;
+      const hrsWeek = minWeek / 60;
+
+      // 5-Year Metric
+      const pct5 = Math.min(100, Math.round((hrs5yr / FIVE_YEAR_GOAL_HOURS) * 100));
+      document.getElementById('hrs5yr').textContent = hrs5yr.toFixed(1);
+      document.getElementById('pct5yr').textContent = `${pct5}%`;
+      document.getElementById('bar5yr').style.width = `${pct5}%`;
+
+      // 12-Month Metric
+      const pct12 = Math.min(100, Math.round((hrs12mo / TWELVE_MONTH_GOAL_HOURS) * 100));
+      document.getElementById('hrs12mo').textContent = hrs12mo.toFixed(1);
+      document.getElementById('pct12mo').textContent = `${pct12}%`;
+      document.getElementById('bar12mo').style.width = `${pct12}%`;
+
+      // Weekly 40h Cap Metric
+      const pctWeek = Math.min(100, Math.round((hrsWeek / WEEKLY_MAX_HOURS) * 100));
+      document.getElementById('hrsWeek').textContent = hrsWeek.toFixed(1);
+      const barWeek = document.getElementById('barWeek');
+      const weekBadge = document.getElementById('statusWeekBadge');
+      const capWarning = document.getElementById('weeklyCapWarning');
+
+      barWeek.style.width = `${pctWeek}%`;
+      if (hrsWeek > WEEKLY_MAX_HOURS) {
+        barWeek.className = 'bg-rose-500 h-full rounded-full transition-all duration-500';
+        weekBadge.className = 'text-xs font-extrabold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full';
+        weekBadge.textContent = 'Over 40h Cap';
+        document.getElementById('weeklyCapWarningHrs').textContent = hrsWeek.toFixed(1);
+        capWarning.classList.remove('hidden');
+      } else {
+        barWeek.className = 'bg-emerald-500 h-full rounded-full transition-all duration-500';
+        weekBadge.className = 'text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full';
+        weekBadge.textContent = 'Within Cap';
+        capWarning.classList.add('hidden');
+      }
+
+      // Verification Summary
+      document.getElementById('statCosignedCount').textContent = String(cosignedCount);
+      document.getElementById('statCosignedHrs').textContent = `${(cosignedMin / 60).toFixed(1)} hrs`;
+      document.getElementById('statPendingCount').textContent = String(pendingCount);
+      document.getElementById('statPendingHrs').textContent = `${(pendingMin / 60).toFixed(1)} hrs`;
+
+      // Category Breakdown
+      const catList = document.getElementById('categoryBreakdownList');
+      const labels = {
+        'individual education': 'Individual Education',
+        'group education': 'Group Education',
+        'care coordination': 'Care Coordination',
+        'other DCE activity': 'Other DCE Activity'
+      };
+      catList.innerHTML = CDCES_CATEGORIES.map((cat) => {
+        const hrs = catMinutes[cat].minutes / 60;
+        const share = min5yr > 0 ? Math.round((catMinutes[cat].minutes / min5yr) * 100) : 0;
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-slate-700">${escapeHtml(labels[cat])}</span>
+              <span class="font-bold text-slate-900">${hrs.toFixed(1)} hrs <span class="text-slate-400 font-normal">(${catMinutes[cat].count})</span></span>
+            </div>
+            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+              <div class="bg-indigo-500 h-full rounded-full transition-all duration-500" style="width: ${share}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // LOGGING FLOW: TIMER + MANUAL DURATION + VALIDATION
+    // =========================================================================
+    function stopTimerInterval() {
+      if (state.timerIntervalId) {
+        clearInterval(state.timerIntervalId);
+        state.timerIntervalId = null;
+      }
+    }
+
+    function updateTimerUi() {
+      const display = document.getElementById('timerDisplay');
+      const statusText = document.getElementById('timerStatusText');
+      const startBtn = document.getElementById('startTimerBtn');
+      const stopBtn = document.getElementById('stopTimerBtn');
+      const resetBtn = document.getElementById('resetTimerBtn');
+      const strip = document.getElementById('activeTimerStrip');
+      const stripClock = document.getElementById('stripTimerClock');
+
+      const totalMs = state.timerRunning
+        ? state.timerElapsedMs + (Date.now() - state.timerStartMs)
+        : state.timerElapsedMs;
+
+      const formatted = formatClock(totalMs);
+      display.textContent = formatted;
+      stripClock.textContent = formatted;
+
+      if (state.timerRunning) {
+        statusText.textContent = 'Timer running — tap Stop Timer or Save when finished';
+        startBtn.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
+        stopBtn.disabled = false;
+        resetBtn.classList.remove('hidden');
+        strip.classList.remove('hidden');
+      } else if (state.timerElapsedMs > 0) {
+        const mins = Math.max(1, Math.round(state.timerElapsedMs / 60000));
+        statusText.textContent = `Timer paused at ${mins} minute(s) — ready to save`;
+        startBtn.textContent = 'Resume Timer';
+        startBtn.classList.remove('hidden');
+        stopBtn.classList.add('hidden');
+        resetBtn.classList.remove('hidden');
+        strip.classList.add('hidden');
+      } else {
+        statusText.textContent = 'Ready to track session';
+        startBtn.textContent = 'Start Timer';
+        startBtn.classList.remove('hidden');
+        stopBtn.classList.add('hidden');
+        resetBtn.classList.add('hidden');
+        strip.classList.add('hidden');
+      }
+    }
+
+    function startSessionTimer() {
+      // Prevent duplicate timer starts
+      if (state.timerRunning) {
+        showToast('Timer is already running.', 'info');
+        return;
+      }
+      state.timerRunning = true;
+      state.timerStartMs = Date.now();
+      stopTimerInterval();
+      state.timerIntervalId = setInterval(() => {
+        const elapsedMs = state.timerElapsedMs + (Date.now() - state.timerStartMs);
+        // Auto-cap at 16 hours
+        if (elapsedMs >= MAX_DURATION_MINUTES * 60000) {
+          state.timerElapsedMs = MAX_DURATION_MINUTES * 60000;
+          state.timerRunning = false;
+          state.timerStartMs = null;
+          stopTimerInterval();
+          showToast('Timer reached the 16-hour maximum cap and paused.', 'warning');
+        }
+        updateTimerUi();
+      }, 500);
+      updateTimerUi();
+    }
+
+    function stopSessionTimer() {
+      if (!state.timerRunning) return;
+      state.timerElapsedMs += Date.now() - state.timerStartMs;
+      state.timerRunning = false;
+      state.timerStartMs = null;
+      stopTimerInterval();
+      updateTimerUi();
+    }
+
+    function resetSessionTimer() {
+      stopTimerInterval();
+      state.timerRunning = false;
+      state.timerStartMs = null;
+      state.timerElapsedMs = 0;
+      updateTimerUi();
+    }
+
+    document.getElementById('startTimerBtn').addEventListener('click', startSessionTimer);
+    document.getElementById('stopTimerBtn').addEventListener('click', stopSessionTimer);
+    document.getElementById('resetTimerBtn').addEventListener('click', resetSessionTimer);
+
+    document.getElementById('quickStartTimerBtn').addEventListener('click', () => {
+      switchTab('log');
+      setLogMode('timer');
+      if (!state.timerRunning) startSessionTimer();
+    });
+
+    document.getElementById('quickManualLogBtn').addEventListener('click', () => {
+      switchTab('log');
+      setLogMode('manual');
+    });
+
+    document.getElementById('goToActiveTimerBtn').addEventListener('click', () => {
+      switchTab('log');
+      setLogMode('timer');
+    });
+
+    function setLogMode(mode) {
+      state.logMode = mode;
+      const tBtn = document.getElementById('modeTimerBtn');
+      const mBtn = document.getElementById('modeManualBtn');
+      const tPanel = document.getElementById('timerModePanel');
+      const mPanel = document.getElementById('manualModePanel');
+
+      if (mode === 'timer') {
+        tBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-sm transition';
+        mBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 transition';
+        tPanel.classList.remove('hidden');
+        mPanel.classList.add('hidden');
+      } else {
+        mBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-sm transition';
+        tBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 transition';
+        mPanel.classList.remove('hidden');
+        tPanel.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('modeTimerBtn').addEventListener('click', () => setLogMode('timer'));
+    document.getElementById('modeManualBtn').addEventListener('click', () => setLogMode('manual'));
+
+    // Preset manual duration buttons
+    document.querySelectorAll('.preset-min-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const total = Number(btn.dataset.presetMin);
+        document.getElementById('manualHoursInput').value = Math.floor(total / 60);
+        document.getElementById('manualMinutesInput').value = total % 60;
+      });
+    });
+
+    // Category pill selector
+    document.querySelectorAll('.cat-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        state.selectedCategory = pill.dataset.category;
+        document.querySelectorAll('.cat-pill').forEach((p) => {
+          const active = p.dataset.category === state.selectedCategory;
+          p.className = active
+            ? 'cat-pill text-left p-3.5 rounded-2xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 font-bold text-xs transition cursor-pointer'
+            : 'cat-pill text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs transition cursor-pointer';
+        });
+      });
+    });
+
+    // Notes character counter
+    document.getElementById('inputNotes').addEventListener('input', (e) => {
+      document.getElementById('notesCharCount').textContent = `${e.target.value.length} / 500`;
+    });
+
+    // Save Session (Creates 1 immutable doc in educationSessions)
+    document.getElementById('saveSessionBtn').addEventListener('click', async () => {
+      if (!state.user) return;
+
+      let durationMinutes = 0;
+      let entryMode = state.logMode;
+
+      if (state.logMode === 'timer') {
+        if (state.timerRunning) stopSessionTimer();
+        if (state.timerElapsedMs <= 0) {
+          showToast('Start and stop the timer first, or switch to Manual mode.', 'warning');
+          return;
+        }
+        durationMinutes = Math.max(1, Math.round(state.timerElapsedMs / 60000));
+      } else {
+        const hrs = parseInt(document.getElementById('manualHoursInput').value || '0', 10);
+        const mins = parseInt(document.getElementById('manualMinutesInput').value || '0', 10);
+        if (Number.isNaN(hrs) || Number.isNaN(mins) || hrs < 0 || mins < 0) {
+          showToast('Duration must be a positive number.', 'error');
+          return;
+        }
+        durationMinutes = hrs * 60 + mins;
+      }
+
+      if (durationMinutes <= 0) {
+        showToast('Duration must be greater than 0 minutes.', 'error');
+        return;
+      }
+      if (durationMinutes > MAX_DURATION_MINUTES) {
+        showToast('Duration cannot exceed 16 hours (960 minutes) per entry.', 'error');
+        return;
+      }
+
+      const unit = document.getElementById('inputUnit').value.trim().slice(0, 30) || null;
+      const roomNumber = document.getElementById('inputRoom').value.trim().slice(0, 10) || null;
+      const topic = document.getElementById('inputTopic').value.trim().slice(0, 100) || null;
+      const notes = document.getElementById('inputNotes').value.trim().slice(0, 500) || null;
+
+      const basePayload = {
+        ownerUid: state.user.uid,
+        ownerEmail: (state.user.email || '').toLowerCase(),
+        roomNumber,
+        unit,
+        category: state.selectedCategory,
+        topic,
+        notes,
+        durationMinutes,
+        entryMode,
+        // Never fake IP from client JS; server Cloud Function only
+        ipAddress: null,
+        cosign: null,
+        status: 'pending-cosign'
+      };
+
+      const saveBtn = document.getElementById('saveSessionBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving…';
+
+      try {
+        if (!navigator.onLine) {
+          await enqueueOfflineSession(basePayload);
+          showToast('Offline: Session queued locally. Will use serverTimestamp() on sync.', 'warning');
+          await refreshOfflineQueueBanner();
+        } else {
+          // Official timestamps MUST be Firestore serverTimestamp(), never client Date.now()
+          await addDoc(collection(db, 'educationSessions'), {
+            ...basePayload,
+            startTime: serverTimestamp(),
+            endTime: serverTimestamp(),
+            createdAt: serverTimestamp()
+          });
+          showToast('Session saved immutably with server timestamp.', 'success');
+        }
+
+        // Reset form fields & timer
+        resetSessionTimer();
+        document.getElementById('inputRoom').value = '';
+        document.getElementById('inputTopic').value = '';
+        document.getElementById('inputNotes').value = '';
+        document.getElementById('notesCharCount').textContent = '0 / 500';
+        switchTab('sessions');
+      } catch (err) {
+        console.error('Save session error:', err);
+        try {
+          await enqueueOfflineSession(basePayload);
+          showToast('Network issue: Queued locally for sync with server timestamp.', 'warning');
+          await refreshOfflineQueueBanner();
+        } catch {
+          showToast('Could not save session. Please check connection and Firestore rules.', 'error');
+        }
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Immutable Session Record';
+      }
+    });
+
+    // =========================================================================
+    // SESSIONS LIST RENDERING (No Edit / No Delete buttons)
+    // =========================================================================
+    function renderSessionsList() {
+      const container = document.getElementById('sessionsListContainer');
+      const statusFilter = document.getElementById('sessionStatusFilter').value;
+      const catFilter = document.getElementById('sessionCategoryFilter').value;
+
+      const filtered = state.sessions.filter((s) => {
+        if (statusFilter !== 'all' && s.status !== statusFilter) return false;
+        if (catFilter !== 'all' && s.category !== catFilter) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-slate-200/80">
+            <p class="text-sm font-bold text-slate-700">No education sessions found</p>
+            <p class="text-xs text-slate-400 mt-1">Log your first diabetes care &amp; education session to begin tracking.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map((s) => {
+        const isCosigned = s.status === 'cosigned' && s.cosign;
+        const borderClass = isCosigned ? 'border-slate-200/80 bg-white' : 'border-amber-300 bg-amber-50/40';
+        const statusBadge = isCosigned
+          ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">Cosigned &amp; Locked</span>`
+          : `<span class="inline-flex items-center gap-1 text-[11px] font-bold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full">Pending Cosign</span>`;
+
+        const metaChips = [
+          s.unit ? `Unit: ${escapeHtml(s.unit)}` : null,
+          s.roomNumber ? `Room: ${escapeHtml(s.roomNumber)}` : null,
+          s.entryMode === 'timer' ? 'Timer' : 'Manual'
+        ].filter(Boolean).map((c) => `<span class="text-[11px] bg-slate-100 text-slate-600 font-medium px-2 py-0.5 rounded-lg">${c}</span>`).join('');
+
+        const cosignSection = isCosigned
+          ? `
+            <div class="mt-3 pt-3 border-t border-slate-100 text-[11px] text-emerald-800 flex flex-wrap items-center justify-between gap-2">
+              <span><strong>Cosigned by:</strong> ${escapeHtml(s.cosign.managerEmail)}</span>
+              <span class="text-slate-500">${escapeHtml(formatServerTimestamp(s.cosign.cosignedAt))}</span>
+            </div>
+          `
+          : `
+            <div class="mt-3 pt-3 border-t border-amber-200/70 flex items-center justify-between gap-2">
+              <span class="text-[11px] text-amber-800 font-medium">Awaiting supervisor verification</span>
+              <button type="button" data-cosign-id="${escapeHtml(s.id)}"
+                class="open-cosign-btn bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition cursor-pointer">
+                Manager Cosign
+              </button>
+            </div>
+          `;
+
+        return `
+          <article class="rounded-3xl p-4 sm:p-5 border ${borderClass} shadow-sm">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  ${statusBadge}
+                  <span class="text-xs font-bold capitalize text-indigo-700">${escapeHtml(s.category)}</span>
+                </div>
+                <p class="text-xs text-slate-500 font-medium">${escapeHtml(formatServerTimestamp(s.createdAt))}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="text-lg font-extrabold text-slate-900">${escapeHtml(formatDuration(s.durationMinutes))}</span>
+                <span class="block text-[11px] text-slate-400">${(s.durationMinutes / 60).toFixed(2)} hrs</span>
+              </div>
+            </div>
+
+            ${s.topic ? `<p class="text-xs font-bold text-slate-800 mt-2.5">${escapeHtml(s.topic)}</p>` : ''}
+            ${s.notes ? `<p class="text-xs text-slate-600 mt-1 whitespace-pre-line">${escapeHtml(s.notes)}</p>` : ''}
+
+            <div class="flex flex-wrap gap-1.5 mt-2.5">
+              ${metaChips}
+              <span class="text-[10px] text-slate-400 self-center ml-auto">IP: server-side only</span>
+            </div>
+
+            ${cosignSection}
+          </article>
+        `;
+      }).join('');
+
+      // Attach Manager Cosign click listeners
+      container.querySelectorAll('.open-cosign-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const session = state.sessions.find((x) => x.id === btn.dataset.cosignId);
+          if (session) openManagerCosignFlow(session);
+        });
+      });
+    }
+
+    document.getElementById('sessionStatusFilter').addEventListener('change', renderSessionsList);
+    document.getElementById('sessionCategoryFilter').addEventListener('change', renderSessionsList);
+    document.getElementById('viewPendingSessionsBtn').addEventListener('click', () => {
+      switchTab('sessions');
+    });
+
+    // =========================================================================
+    // MANAGER COSIGN FLOW (Separate Google Login + Allowlist + Signature Pad)
+    // =========================================================================
+    const sigCanvas = document.getElementById('signatureCanvas');
+    const sigCtx = sigCanvas.getContext('2d');
+    let sigDrawing = false;
+    let sigStrokes = []; // Compact normalized stroke points array
+    let currentStroke = [];
+
+    function resizeSignatureCanvas() {
+      const rect = sigCanvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      sigCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      sigCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      sigCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sigCtx.lineWidth = 2.5;
+      sigCtx.lineCap = 'round';
+      sigCtx.lineJoin = 'round';
+      sigCtx.strokeStyle = '#1e1b4b';
+      redrawSignature();
+    }
+
+    function redrawSignature() {
+      const rect = sigCanvas.parentElement.getBoundingClientRect();
+      sigCtx.clearRect(0, 0, rect.width, rect.height);
+      for (const stroke of sigStrokes) {
+        if (stroke.length < 2) continue;
+        sigCtx.beginPath();
+        sigCtx.moveTo(stroke[0][0] * rect.width, stroke[0][1] * rect.height);
+        for (let i = 1; i < stroke.length; i++) {
+          sigCtx.lineTo(stroke[i][0] * rect.width, stroke[i][1] * rect.height);
+        }
+        sigCtx.stroke();
+      }
+      document.getElementById('sigPlaceholder').style.display = sigStrokes.length ? 'none' : 'flex';
+    }
+
+    function getCanvasPoint(e) {
+      const rect = sigCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+        nx: Number(((clientX - rect.left) / Math.max(1, rect.width)).toFixed(4)),
+        ny: Number(((clientY - rect.top) / Math.max(1, rect.height)).toFixed(4))
+      };
+    }
+
+    function startSigDraw(e) {
+      e.preventDefault();
+      sigDrawing = true;
+      const pt = getCanvasPoint(e);
+      currentStroke = [[pt.nx, pt.ny]];
+      sigStrokes.push(currentStroke);
+      sigCtx.beginPath();
+      sigCtx.moveTo(pt.x, pt.y);
+      document.getElementById('sigPlaceholder').style.display = 'none';
+    }
+
+    function moveSigDraw(e) {
+      if (!sigDrawing) return;
+      e.preventDefault();
+      const pt = getCanvasPoint(e);
+      // Light decimation to keep stroke array compact
+      const last = currentStroke[currentStroke.length - 1];
+      if (!last || Math.hypot(pt.nx - last[0], pt.ny - last[1]) > 0.004) {
+        currentStroke.push([pt.nx, pt.ny]);
+      }
+      sigCtx.lineTo(pt.x, pt.y);
+      sigCtx.stroke();
+    }
+
+    function endSigDraw() {
+      sigDrawing = false;
+      currentStroke = [];
+    }
+
+    sigCanvas.addEventListener('mousedown', startSigDraw);
+    sigCanvas.addEventListener('mousemove', moveSigDraw);
+    window.addEventListener('mouseup', endSigDraw);
+    sigCanvas.addEventListener('touchstart', startSigDraw, { passive: false });
+    sigCanvas.addEventListener('touchmove', moveSigDraw, { passive: false });
+    sigCanvas.addEventListener('touchend', endSigDraw);
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('managerSignStep').classList.contains('hidden')) {
+        resizeSignatureCanvas();
+      }
+    });
+
+    function clearSignaturePad() {
+      sigStrokes = [];
+      currentStroke = [];
+      redrawSignature();
+    }
+
+    document.getElementById('clearSignatureBtn').addEventListener('click', clearSignaturePad);
+
+    function openManagerCosignFlow(session) {
+      if (session.status === 'cosigned') {
+        showToast('This entry is already cosigned and locked.', 'info');
+        return;
+      }
+      state.cosignFlowActive = true;
+      state.cosignTargetSession = session;
+      state.cosignManagerUser = null;
+
+      document.getElementById('managerAuthError').classList.add('hidden');
+      document.getElementById('managerLoginStep').classList.remove('hidden');
+      document.getElementById('managerSignStep').classList.add('hidden');
+      document.getElementById('managerCompleteStep').classList.add('hidden');
+
+      const summaryHtml = `
+        <div><strong>RN:</strong> ${escapeHtml(session.ownerEmail)}</div>
+        <div><strong>Category:</strong> ${escapeHtml(session.category)}</div>
+        <div><strong>Duration:</strong> ${escapeHtml(formatDuration(session.durationMinutes))} (${(session.durationMinutes / 60).toFixed(2)} hrs)</div>
+        <div><strong>Server Time:</strong> ${escapeHtml(formatServerTimestamp(session.createdAt))}</div>
+        ${session.topic ? `<div><strong>Topic:</strong> ${escapeHtml(session.topic)}</div>` : ''}
+      `;
+      document.getElementById('cosignPreviewSummary').innerHTML = summaryHtml;
+      document.getElementById('cosignVerifyDetails').innerHTML = summaryHtml;
+      document.getElementById('managerCosignOverlay').classList.remove('hidden');
+    }
+
+    document.getElementById('cancelManagerCosignBtn').addEventListener('click', async () => {
+      document.getElementById('managerCosignOverlay').classList.add('hidden');
+      const hadSwitchedAccount = state.cosignManagerUser !== null;
+      state.cosignFlowActive = false;
+      state.cosignTargetSession = null;
+      state.cosignManagerUser = null;
+
+      if (hadSwitchedAccount) {
+        // Ensure manager session does not linger in RN workspace
+        clearLocalState();
+        await signOut(auth);
+        showToast('Manager signed out. Please sign back in with your RN Google account.', 'info');
+      }
+    });
+
+    // Separate Google Sign-In for Manager
+    document.getElementById('managerGoogleLoginBtn').addEventListener('click', async () => {
+      const errEl = document.getElementById('managerAuthError');
+      errEl.classList.add('hidden');
+
+      try {
+        // Sign out RN before manager authenticates on the same device
+        if (state.unsubscribeSessions) {
+          state.unsubscribeSessions();
+          state.unsubscribeSessions = null;
+        }
+        await signOut(auth);
+
+        const result = await signInWithPopup(auth, createGoogleProvider());
+        const managerUser = result.user;
+        const managerEmail = (managerUser.email || '').toLowerCase();
+
+        // 1. Block RN from cosigning their own entry
+        if (managerUser.uid === state.cosignTargetSession.ownerUid) {
+          await signOut(auth);
+          errEl.textContent = 'Self-cosigning is prohibited. A different allowlisted manager Google account must sign in.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        // 2. Refresh allowlist from Firestore & verify manager email
+        await loadAllowlistConfig();
+        if (!state.allowlist.includes(managerEmail)) {
+          await signOut(auth);
+          errEl.textContent = `Access denied: ${managerEmail} is not on the Manager Allowlist. Ask the RN to add this email in Settings.`;
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        // Manager verified -> proceed to signature pad
+        state.cosignManagerUser = managerUser;
+        document.getElementById('verifiedManagerEmail').textContent = managerEmail;
+        document.getElementById('managerLoginStep').classList.add('hidden');
+        document.getElementById('managerSignStep').classList.remove('hidden');
+        clearSignaturePad();
+        requestAnimationFrame(resizeSignatureCanvas);
+      } catch (err) {
+        console.error('Manager Google sign-in error:', err);
+        errEl.textContent = err?.message || 'Manager Google sign-in failed or was cancelled.';
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    // Confirm & Lock Cosign
+    document.getElementById('confirmCosignBtn').addEventListener('click', async () => {
+      if (!state.cosignManagerUser || !state.cosignTargetSession) return;
+      const totalPoints = sigStrokes.reduce((acc, s) => acc + s.length, 0);
+      if (totalPoints < 5) {
+        showToast('Please draw a signature before confirming.', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('confirmCosignBtn');
+      btn.disabled = true;
+      btn.textContent = 'Locking Cosign…';
+
+      const sessionId = state.cosignTargetSession.id;
+      const managerUid = state.cosignManagerUser.uid;
+      const managerEmail = (state.cosignManagerUser.email || '').toLowerCase();
+      let signatureStoragePath = null;
+
+      // Upload signature PNG to cdestrack Storage bucket (never store large base64 in Firestore)
+      try {
+        const pngBlob = await new Promise((resolve) => sigCanvas.toBlob(resolve, 'image/png'));
+        if (pngBlob) {
+          const path = `signatures/${sessionId}/${managerUid}.png`;
+          const sRef = storageRef(storage, path);
+          await uploadBytes(sRef, pngBlob, { contentType: 'image/png' });
+          signatureStoragePath = path;
+        }
+      } catch (storageErr) {
+        // Fail gracefully if Storage is unavailable; compact stroke points still preserve signature
+        console.warn('Storage signature upload skipped/failed; saving compact stroke points:', storageErr);
+      }
+
+      // Serialize stroke points as compact JSON string (well under Firestore limits)
+      const compactStrokes = JSON.stringify(sigStrokes.slice(0, 40));
+
+      try {
+        // Update ONLY cosign + status (enforced by Firestore Security Rules)
+        await updateDoc(doc(db, 'educationSessions', sessionId), {
+          status: 'cosigned',
+          cosign: {
+            managerUid,
+            managerEmail,
+            cosignedAt: serverTimestamp(),
+            signatureStoragePath,
+            signatureStrokePoints: compactStrokes
+          }
+        });
+
+        document.getElementById('managerSignStep').classList.add('hidden');
+        document.getElementById('managerCompleteStep').classList.remove('hidden');
+        showToast('Session cosigned and permanently locked.', 'success');
+      } catch (err) {
+        console.error('Cosign Firestore update error:', err);
+        showToast('Cosign failed. Verify Firestore rules allow this manager to cosign.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Confirm & Lock Cosign';
+      }
+    });
+
+    // Switch Back to RN Account cleanly
+    document.getElementById('switchBackToRnBtn').addEventListener('click', async () => {
+      document.getElementById('managerCosignOverlay').classList.add('hidden');
+      state.cosignFlowActive = false;
+      state.cosignTargetSession = null;
+      state.cosignManagerUser = null;
+      clearLocalState();
+      await signOut(auth);
+      showToast('Manager signed out. Sign in with your RN Google account.', 'info');
+    });
+
+    // =========================================================================
+    // EXPORT (CSV & PRINTABLE CDCES SUMMARY)
+    // =========================================================================
+    function getFilteredExportSessions() {
+      const startVal = document.getElementById('exportStartDate').value;
+      const endVal = document.getElementById('exportEndDate').value;
+      const catVal = document.getElementById('exportCategory').value;
+      const statusVal = document.getElementById('exportStatus').value;
+
+      const startDate = startVal ? new Date(`${startVal}T00:00:00`) : null;
+      const endDate = endVal ? new Date(`${endVal}T23:59:59`) : null;
+
+      return state.sessions.filter((s) => {
+        if (catVal !== 'all' && s.category !== catVal) return false;
+        if (statusVal !== 'all' && s.status !== statusVal) return false;
+        const d = toJsDate(s.createdAt);
+        if (startDate && d && d < startDate) return false;
+        if (endDate && d && d > endDate) return false;
+        return true;
+      });
+    }
+
+    function renderExportPreview() {
+      const rows = getFilteredExportSessions();
+      const totalMins = rows.reduce((sum, r) => sum + (Number(r.durationMinutes) || 0), 0);
+
+      document.getElementById('printMetaOwner').textContent = `RN Account: ${state.user?.email || ''}`;
+      const startVal = document.getElementById('exportStartDate').value || 'All Dates';
+      const endVal = document.getElementById('exportEndDate').value || 'Present';
+      document.getElementById('printMetaRange').textContent = `Range: ${startVal} to ${endVal} • ${rows.length} session(s)`;
+      document.getElementById('printFilteredTotal').textContent = `${(totalMins / 60).toFixed(2)} hrs`;
+
+      const tbody = document.getElementById('printTableBody');
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">No entries match the selected filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((s) => {
+        const details = [s.unit, s.roomNumber ? `Rm ${s.roomNumber}` : null, s.topic].filter(Boolean).join(' • ');
+        const cosignText = s.status === 'cosigned' && s.cosign
+          ? `Cosigned by ${s.cosign.managerEmail} (${formatServerTimestamp(s.cosign.cosignedAt)})`
+          : 'Pending Cosign';
+        return `
+          <tr>
+            <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(formatServerTimestamp(s.createdAt))}</td>
+            <td class="py-2.5 pr-3 capitalize font-medium">${escapeHtml(s.category)}</td>
+            <td class="py-2.5 pr-3 whitespace-nowrap font-bold">${(s.durationMinutes / 60).toFixed(2)} hrs (${s.durationMinutes}m)</td>
+            <td class="py-2.5 pr-3">${escapeHtml(details || '—')}${s.notes ? `<div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(s.notes)}</div>` : ''}</td>
+            <td class="py-2.5 pr-3 text-[11px]">${escapeHtml(cosignText)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    ['exportStartDate', 'exportEndDate', 'exportCategory', 'exportStatus'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', renderExportPreview);
+    });
+
+    function csvEscape(val) {
+      const str = val === null || val === undefined ? '' : String(val);
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+
+    document.getElementById('downloadCsvBtn').addEventListener('click', () => {
+      const rows = getFilteredExportSessions();
+      const headers = [
+        'Session ID',
+        'Server Date/Time',
+        'Category',
+        'Duration (Minutes)',
+        'Duration (Hours)',
+        'Entry Mode',
+        'Unit',
+        'Room',
+        'Topic',
+        'De-Identified Notes',
+        'Status',
+        'RN Email',
+        'Manager Email',
+        'Cosigned Server Time',
+        'Signature Storage Path'
+      ];
+
+      const lines = [headers.map(csvEscape).join(',')];
+      for (const s of rows) {
+        lines.push([
+          s.id,
+          formatServerTimestamp(s.createdAt),
+          s.category,
+          s.durationMinutes,
+          (s.durationMinutes / 60).toFixed(2),
+          s.entryMode || '',
+          s.unit || '',
+          s.roomNumber || '',
+          s.topic || '',
+          s.notes || '',
+          s.status,
+          s.ownerEmail || '',
+          s.cosign?.managerEmail || '',
+          s.cosign?.cosignedAt ? formatServerTimestamp(s.cosign.cosignedAt) : '',
+          s.cosign?.signatureStoragePath || ''
+        ].map(csvEscape).join(','));
+      }
+
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cdes-track-export-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${rows.length} session(s) to CSV.`, 'success');
+    });
+
+    document.getElementById('printSummaryBtn').addEventListener('click', () => {
+      renderExportPreview();
+      window.print();
+    });
+
+    // =========================================================================
+    // SETTINGS: MANAGER ALLOWLIST EDITOR (Owner Only)
+    // =========================================================================
+    function renderAllowlistSettings() {
+      const ul = document.getElementById('managerAllowlistUl');
+      const hint = document.getElementById('allowlistOwnerHint');
+      const isOwner = !state.configOwnerUid || state.configOwnerUid === state.user?.uid;
+
+      document.getElementById('newManagerEmailInput').disabled = !isOwner;
+      document.getElementById('addManagerEmailBtn').disabled = !isOwner;
+      hint.textContent = isOwner
+        ? 'You are the owner of this allowlist configuration.'
+        : 'Read-only: Only the app owner can modify the manager allowlist.';
+
+      if (state.allowlist.length === 0) {
+        ul.innerHTML = `<li class="text-xs text-slate-400 italic">No manager emails configured yet.</li>`;
+        return;
+      }
+
+      ul.innerHTML = state.allowlist.map((email) => {
+        const isHardcoded = HARDCODED_MANAGER_ALLOWLIST.map((e) => e.toLowerCase()).includes(email);
+        return `
+          <li class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
+            <span class="font-semibold text-slate-800 truncate">${escapeHtml(email)}</span>
+            ${isHardcoded
+              ? `<span class="text-[10px] font-bold text-slate-400 uppercase">Default</span>`
+              : isOwner
+                ? `<button type="button" data-remove-email="${escapeHtml(email)}" class="remove-mgr-btn text-rose-600 hover:text-rose-800 font-bold text-xs px-2 py-0.5">Remove</button>`
+                : ''
+            }
+          </li>
+        `;
+      }).join('');
+
+      ul.querySelectorAll('.remove-mgr-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const target = btn.dataset.removeEmail;
+          const updated = state.allowlist.filter((e) => e !== target);
+          await saveAllowlistToFirestore(updated);
+        });
+      });
+    }
+
+    async function saveAllowlistToFirestore(newList) {
+      if (!state.user) return;
+      try {
+        await setDoc(doc(db, 'appConfig', 'settings'), {
+          ownerUid: state.configOwnerUid || state.user.uid,
+          allowlistedManagers: newList,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        state.allowlist = newList;
+        renderAllowlistSettings();
+        showToast('Manager allowlist updated.', 'success');
+      } catch (err) {
+        console.error('Failed to update allowlist:', err);
+        showToast('Could not save allowlist. Check Firestore rules.', 'error');
+      }
+    }
+
+    document.getElementById('addManagerEmailBtn').addEventListener('click', async () => {
+      const input = document.getElementById('newManagerEmailInput');
+      const email = input.value.trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        showToast('Enter a valid Google email address.', 'warning');
+        return;
+      }
+      if (email === (state.user?.email || '').toLowerCase()) {
+        showToast('You cannot add your own RN email as a cosigning manager.', 'warning');
+        return;
+      }
+      if (state.allowlist.includes(email)) {
+        showToast('Email is already on the allowlist.', 'info');
+        return;
+      }
+      const updated = [...state.allowlist, email];
+      await saveAllowlistToFirestore(updated);
+      input.value = '';
+    });
+
+    // =========================================================================
+    // NAVIGATION & CONNECTIVITY LISTENERS
+    // =========================================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'nav-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-sm transition'
+          : 'nav-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'mobile-nav-btn flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-[10px] font-bold text-indigo-600 bg-indigo-50'
+          : 'mobile-nav-btn flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-[10px] font-bold text-slate-500';
+      });
+
+      if (tabName === 'export') renderExportPreview();
+    }
+
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    function updateOnlineStatus() {
+      const badge = document.getElementById('offlineBadge');
+      if (navigator.onLine) {
+        badge.classList.add('hidden');
+        syncOfflineQueue();
+      } else {
+        badge.classList.remove('hidden');
+      }
+    }
+
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    document.getElementById('syncQueueNowBtn').addEventListener('click', syncOfflineQueue);
+
+    // Initialize default tab & connectivity UI
+    switchTab('dashboard');
+    updateOnlineStatus();
+  </script>
+</body>
+</html>
