@@ -123,7 +123,12 @@
 
     /* Print styling for CDCES Application Summary */
     @media print {
-      body { background: #ffffff !important; color: #0f172a !important; }
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
       .no-print { display: none !important; }
       .print-only { display: block !important; }
       #printReportArea {
@@ -135,139 +140,121 @@
       }
       table { page-break-inside: auto; border-collapse: collapse; width: 100%; }
       tr { page-break-inside: avoid; page-break-after: auto; }
+      .print-sig-box {
+        border: 1px solid #cbd5e1 !important;
+        background: #f8fafc !important;
+        border-radius: 6px !important;
+      }
     }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-900">
 
-  <!-- ===================================================================== -->
-  <!-- TOAST NOTIFICATION CONTAINER (Replaces alert() everywhere)            -->
-  <!-- ===================================================================== -->
-  <div id="toastContainer" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+  <!-- Toast Notification Container (Replaces alert/confirm) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none no-print"></div>
 
   <!-- ===================================================================== -->
-  <!-- 1. DEDICATED RN LOGIN SCREEN (Google Sign-In ONLY)                    -->
+  <!-- 1. DEDICATED GOOGLE-ONLY LOGIN SCREEN (Entire App Behind Auth Gate)   -->
   <!-- ===================================================================== -->
-  <section id="authGateScreen" class="min-h-screen flex flex-col justify-center items-center p-4 bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 no-print">
-    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-7 sm:p-9 border border-indigo-100">
-      <!-- App Brand Header -->
-      <div class="flex flex-col items-center text-center mb-7">
-        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-4">
-          <svg class="w-9 h-9 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <section id="authGateScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 no-print">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-indigo-100 overflow-hidden">
+      <div class="bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-8 text-center text-white">
+        <div class="mx-auto w-16 h-16 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-inner mb-4">
+          <svg class="w-10 h-10 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
             <path d="M9.5 13.5l2 2 4-4"/>
           </svg>
         </div>
-        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">CDES Track</h1>
-        <p class="text-sm text-indigo-600 font-semibold mt-0.5">CDCES Credentialing Hours Log</p>
-        <p class="text-xs text-slate-500 mt-2 leading-relaxed">
-          Track Diabetes Care &amp; Education hours toward 1,000 hrs (5-yr) and 200 hrs (12-mo) CDCES requirements.
-        </p>
+        <h1 class="text-2xl font-extrabold tracking-tight">CDES Track</h1>
+        <p class="text-indigo-100 text-sm mt-1">CDCES Credentialing Hours Tracker</p>
       </div>
 
-      <!-- Zero PHI Compliance Callout -->
-      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-6 text-xs text-amber-900 flex gap-2.5 items-start">
-        <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-        </svg>
-        <div>
-          <span class="font-bold block text-amber-950">Zero PHI Policy</span>
-          Personal credentialing documentation only. Never enter patient names, MRNs, DOBs, or other identifiers.
+      <div class="p-6 sm:p-8 space-y-5">
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 leading-relaxed">
+          <strong class="font-bold block mb-0.5">Personal Credentialing Only — Zero PHI</strong>
+          Never enter patient names, MRNs, dates of birth, or identifiers. All hours are immutable once logged and verified by Firestore server timestamps.
         </div>
-      </div>
 
-      <!-- Google Sign-In Button (Google ONLY, No Email/Password) -->
-      <button id="rnGoogleLoginBtn" type="button"
-        class="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 font-semibold py-3.5 px-5 rounded-2xl border-2 border-slate-200 shadow-sm transition-all cursor-pointer">
-        <svg class="w-5 h-5" viewBox="0 0 24 24">
-          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
-          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
-          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
-          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
-        </svg>
-        <span>Sign in with Google</span>
-      </button>
+        <button id="rnGoogleLoginBtn" type="button"
+          class="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 font-semibold py-3.5 px-5 rounded-2xl border-2 border-slate-200 shadow-sm transition cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 48 48">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          <span>Sign in with Google</span>
+        </button>
 
-      <p id="authErrorMsg" class="hidden mt-4 text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3 text-center font-medium"></p>
+        <p id="authErrorMsg" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3 text-center"></p>
 
-      <div class="mt-6 pt-5 border-t border-slate-100 text-center space-y-1">
-        <p class="text-[11px] text-slate-400">Google Sign-In required. Entries are immutable once saved.</p>
-        <p class="text-[11px] text-slate-400">Self-tracked log — verify hours meet CDCES definitions.</p>
+        <div class="text-center text-[11px] text-slate-400 pt-2 border-t border-slate-100">
+          Google Sign-In Only • Dedicated Project: <span class="font-mono text-slate-500">cdestrack</span>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- ===================================================================== -->
-  <!-- 2. DEDICATED MANAGER COSIGN OVERLAY (Separate Google Auth + Canvas)   -->
+  <!-- 2. MANAGER / CHARGE RN COSIGN OVERLAY (Same Account + Finger Sign)    -->
   <!-- ===================================================================== -->
   <section id="managerCosignOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-sm overflow-y-auto p-4 flex items-center justify-center no-print">
     <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-violet-200 overflow-hidden my-auto">
       <!-- Header -->
       <div class="bg-gradient-to-r from-violet-700 to-indigo-700 px-6 py-5 text-white flex items-center justify-between">
         <div>
-          <span class="text-[11px] uppercase tracking-wider font-bold text-violet-200">Supervisor Verification</span>
-          <h2 class="text-lg font-bold">Manager Cosign</h2>
+          <span class="text-[11px] uppercase tracking-wider font-bold text-violet-200">On-Device Verification</span>
+          <h2 class="text-lg font-bold">Manager / Charge RN Cosign</h2>
         </div>
-        <button id="cancelManagerCosignBtn" type="button" class="text-violet-100 hover:text-white bg-white/10 hover:bg-white/20 rounded-xl px-3 py-1.5 text-xs font-semibold transition">
+        <button id="cancelManagerCosignBtn" type="button" class="text-violet-100 hover:text-white bg-white/10 hover:bg-white/20 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer">
           Cancel
         </button>
       </div>
 
-      <!-- Step A: Separate Manager Google Login Screen -->
-      <div id="managerLoginStep" class="p-6 space-y-5">
-        <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-4 text-sm text-indigo-950">
-          <p class="font-semibold mb-1">Session Pending Cosign:</p>
-          <div id="cosignPreviewSummary" class="text-xs text-indigo-800 space-y-1"></div>
-        </div>
+      <!-- Direct Finger Signature Step (No separate sign-in required) -->
+      <div id="managerSignStep" class="p-6 space-y-4">
+        <div id="cosignVerifyDetails" class="bg-indigo-50 border border-indigo-100 rounded-2xl p-3.5 text-xs text-indigo-950 space-y-1"></div>
 
-        <div class="text-xs text-slate-600 space-y-2 leading-relaxed">
-          <p><strong>Hand device to Manager:</strong> Manager must sign in with their own allowlisted Google account on this device.</p>
-          <p class="text-slate-500">The RN account will be signed out for verification. You can switch back to the RN account immediately after cosigning.</p>
-        </div>
-
-        <button id="managerGoogleLoginBtn" type="button"
-          class="w-full flex items-center justify-center gap-3 bg-violet-600 hover:bg-violet-700 active:scale-[0.99] text-white font-semibold py-3.5 px-5 rounded-2xl shadow-md shadow-violet-500/20 transition cursor-pointer">
-          <svg class="w-5 h-5 bg-white rounded-full p-0.5" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
-            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
-          </svg>
-          <span>Sign in as Manager (Google)</span>
-        </button>
-
-        <p id="managerAuthError" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3 font-medium"></p>
-      </div>
-
-      <!-- Step B: Manager Signature Canvas -->
-      <div id="managerSignStep" class="hidden p-6 space-y-4">
-        <div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-2.5">
-          <div class="text-xs">
-            <span class="text-emerald-700 font-bold block">Verified Manager</span>
-            <span id="verifiedManagerEmail" class="text-emerald-900 font-medium"></span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cosignSignerNameInput" class="block text-xs font-bold text-slate-700 mb-1">
+              Manager / Charge Name <span class="text-rose-500">*</span>
+            </label>
+            <input id="cosignSignerNameInput" type="text" maxlength="80" placeholder="e.g., Jane Doe, RN"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
-          <span class="text-[11px] font-bold bg-emerald-600 text-white px-2.5 py-1 rounded-full">Allowlisted</span>
+          <div>
+            <label for="cosignSignerRoleInput" class="block text-xs font-bold text-slate-700 mb-1">
+              Role / Title
+            </label>
+            <select id="cosignSignerRoleInput"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Charge RN">Charge RN</option>
+              <option value="Unit Manager">Unit Manager</option>
+              <option value="Assistant Manager">Assistant Manager</option>
+              <option value="Clinical Supervisor">Clinical Supervisor</option>
+              <option value="CDCES Preceptor">CDCES Preceptor</option>
+            </select>
+          </div>
         </div>
-
-        <div id="cosignVerifyDetails" class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-700 space-y-1"></div>
 
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <label class="text-xs font-bold text-slate-700">Draw Manager Signature (Finger or Mouse)</label>
-            <button id="clearSignatureBtn" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded-lg hover:bg-indigo-50 transition">
+            <label class="text-xs font-bold text-slate-700">Sign with Finger or Mouse <span class="text-rose-500">*</span></label>
+            <button id="clearSignatureBtn" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded-lg hover:bg-indigo-50 transition cursor-pointer">
               Clear Pad
             </button>
           </div>
           <div class="signature-pad-container relative w-full h-44 bg-white border-2 border-dashed border-indigo-300 rounded-2xl overflow-hidden">
             <canvas id="signatureCanvas" class="w-full h-full block cursor-crosshair"></canvas>
             <span id="sigPlaceholder" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400">
-              Sign here to attest session hours
+              Manager / Charge RN sign here
             </span>
           </div>
         </div>
 
         <p class="text-[11px] text-slate-500 bg-slate-100 rounded-xl p-3 leading-relaxed">
-          <strong>Workflow Signature Disclaimer:</strong> This signature verifies manager presence on-device via separate Google login at cosign time. It is an internal workflow attestation for CDCES hour documentation, not a legally binding e-signature. Once confirmed, this entry is permanently locked.
+          <strong>Workflow Signature Disclaimer:</strong> Captured directly on-device under the RN's signed-in account and stored in Firebase Storage &amp; Firestore with a server timestamp. This is an internal workflow attestation for CDCES hour documentation, not a legally binding e-signature. Once confirmed, this entry is permanently locked.
         </p>
 
         <div class="flex gap-3 pt-1">
@@ -276,23 +263,6 @@
             Confirm &amp; Lock Cosign
           </button>
         </div>
-      </div>
-
-      <!-- Step C: Cosign Complete -> Switch Back to RN -->
-      <div id="managerCompleteStep" class="hidden p-6 text-center space-y-4">
-        <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
-          <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-          </svg>
-        </div>
-        <div>
-          <h3 class="text-lg font-bold text-slate-900">Session Cosigned &amp; Locked</h3>
-          <p class="text-xs text-slate-500 mt-1">Server timestamp and manager attestation recorded immutably.</p>
-        </div>
-        <button id="switchBackToRnBtn" type="button"
-          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 px-5 rounded-2xl shadow-md transition cursor-pointer">
-          Sign Out Manager &amp; Switch Back to RN
-        </button>
       </div>
     </div>
   </section>
@@ -368,145 +338,145 @@
       <!-- TAB 1: DASHBOARD                                                  -->
       <!-- ================================================================= -->
       <section id="tab-dashboard" class="tab-panel space-y-5 no-print">
-        <!-- Quick Action Hero (Tap 1 of 3-Tap Log) -->
-        <div class="bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 rounded-3xl p-5 sm:p-6 text-white shadow-lg shadow-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <span class="inline-block text-[11px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-1 rounded-full mb-2">CDCES Progress</span>
-            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">Diabetes Care &amp; Education Log</h2>
-            <p class="text-xs sm:text-sm text-indigo-100 mt-1">Zero PHI • Immutable Server-Timestamped Records</p>
-          </div>
-          <div class="flex gap-2.5">
-            <button id="quickStartTimerBtn" type="button"
-              class="flex-1 sm:flex-none bg-white text-indigo-700 hover:bg-indigo-50 font-bold text-sm px-5 py-3 rounded-2xl shadow-sm transition cursor-pointer flex items-center justify-center gap-2">
-              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-              <span>Start Timer</span>
-            </button>
-            <button id="quickManualLogBtn" type="button"
-              class="flex-1 sm:flex-none bg-indigo-500/40 hover:bg-indigo-500/60 border border-white/25 text-white font-bold text-sm px-4 py-3 rounded-2xl transition cursor-pointer">
-              Manual Log
-            </button>
-          </div>
-        </div>
-
-        <!-- Weekly 40h Warning Banner -->
-        <div id="weeklyCapWarning" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3 text-xs text-rose-900">
-          <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-          </svg>
-          <div>
-            <p class="font-bold text-rose-950">Weekly 40-Hour CDCES Cap Exceeded</p>
-            <p class="mt-0.5">You have logged <span id="weeklyCapWarningHrs" class="font-bold"></span> hours this week. CDCES allows a maximum of 40 hours per week toward the 1,000-hour requirement.</p>
+        <!-- Quick Actions Hero (3-Tap Logging Entry) -->
+        <div class="bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 rounded-3xl p-5 sm:p-6 text-white shadow-lg shadow-indigo-600/20">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="inline-block text-[11px] uppercase tracking-wider font-bold bg-white/15 px-2.5 py-0.5 rounded-full mb-2">CDCES Requirement Progress</span>
+              <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">Diabetes Care &amp; Education Log</h2>
+              <p class="text-indigo-100 text-xs sm:text-sm mt-1">1,000 hrs (5 yrs) • 200 hrs (last 12 mo) • 40 hrs/wk max</p>
+            </div>
+            <div class="flex flex-wrap gap-2.5">
+              <button id="quickStartTimerBtn" type="button"
+                class="flex-1 sm:flex-none bg-white text-indigo-700 hover:bg-indigo-50 font-bold text-sm px-5 py-3 rounded-2xl shadow-sm transition cursor-pointer">
+                Start Timer
+              </button>
+              <button id="quickManualLogBtn" type="button"
+                class="flex-1 sm:flex-none bg-indigo-500/40 hover:bg-indigo-500/60 border border-white/25 text-white font-bold text-sm px-5 py-3 rounded-2xl transition cursor-pointer">
+                + Manual Log
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- 3 Core CDCES Requirement Metric Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <!-- Past 5 Years / 1,000 hrs -->
-          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Past 5 Years</span>
-              <span id="pct5yr" class="text-xs font-extrabold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">0%</span>
+        <!-- Weekly >40h Cap Warning -->
+        <div id="weeklyCapWarning" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 font-bold">!</div>
+          <div class="text-xs text-rose-900">
+            <strong class="font-bold text-sm block">Weekly 40-Hour Cap Exceeded</strong>
+            You have logged <span id="weeklyCapWarningHrs" class="font-bold"></span> hours this week. CDCES credentialing rules allow a maximum of 40 hours per week.
+          </div>
+        </div>
+
+        <!-- Progress Cards Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- 5-Year Progress -->
+          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Past 5 Years</span>
+              <span id="pct5yr" class="text-xs font-extrabold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">0%</span>
             </div>
             <div class="flex items-baseline gap-1.5">
               <span id="hrs5yr" class="text-3xl font-extrabold text-slate-900">0.0</span>
               <span class="text-sm font-semibold text-slate-400">/ 1,000 hrs</span>
             </div>
-            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
-              <div id="bar5yr" class="bg-gradient-to-r from-indigo-500 to-violet-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+              <div id="bar5yr" class="bg-indigo-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
             </div>
           </div>
 
-          <!-- Last 12 Months / 200 hrs -->
-          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Last 12 Months</span>
-              <span id="pct12mo" class="text-xs font-extrabold text-violet-600 bg-violet-50 px-2.5 py-0.5 rounded-full">0%</span>
+          <!-- Last 12 Months Progress -->
+          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Last 12 Months</span>
+              <span id="pct12mo" class="text-xs font-extrabold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-full">0%</span>
             </div>
             <div class="flex items-baseline gap-1.5">
               <span id="hrs12mo" class="text-3xl font-extrabold text-slate-900">0.0</span>
               <span class="text-sm font-semibold text-slate-400">/ 200 hrs</span>
             </div>
-            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
-              <div id="bar12mo" class="bg-gradient-to-r from-violet-500 to-purple-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+              <div id="bar12mo" class="bg-violet-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
             </div>
           </div>
 
-          <!-- This Week / 40 hrs max -->
-          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">This Week (Sun–Sat)</span>
+          <!-- This Week (40h Max) -->
+          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">This Week</span>
               <span id="statusWeekBadge" class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">Within Cap</span>
             </div>
             <div class="flex items-baseline gap-1.5">
               <span id="hrsWeek" class="text-3xl font-extrabold text-slate-900">0.0</span>
-              <span class="text-sm font-semibold text-slate-400">/ 40 max</span>
+              <span class="text-sm font-semibold text-slate-400">/ 40 hrs max</span>
             </div>
-            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
+            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
               <div id="barWeek" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
             </div>
           </div>
         </div>
 
-        <!-- Cosign Status & Category Breakdown -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <!-- Category Breakdown -->
+        <!-- Category Breakdown & Cosign Summary -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
-            <h3 class="text-sm font-bold text-slate-800 mb-4">Hours by CDCES Category (5-Yr Window)</h3>
-            <div id="categoryBreakdownList" class="space-y-3.5"></div>
+            <h3 class="text-sm font-extrabold text-slate-900 mb-4">Hours by Category (5-Year)</h3>
+            <div id="categoryBreakdownList" class="space-y-3.5 text-xs"></div>
           </div>
 
-          <!-- Cosign Summary & Recent Pending -->
-          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between gap-4">
             <div>
-              <h3 class="text-sm font-bold text-slate-800 mb-4">Verification Summary</h3>
-              <div class="grid grid-cols-2 gap-3 mb-4">
+              <h3 class="text-sm font-extrabold text-slate-900 mb-3">Verification Status</h3>
+              <div class="grid grid-cols-2 gap-3">
                 <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-3.5">
                   <span class="text-[11px] font-bold text-emerald-700 uppercase">Cosigned</span>
-                  <p id="statCosignedCount" class="text-2xl font-extrabold text-emerald-900 mt-0.5">0</p>
+                  <p id="statCosignedCount" class="text-2xl font-extrabold text-emerald-900 mt-1">0</p>
                   <p id="statCosignedHrs" class="text-xs text-emerald-700 font-medium">0.0 hrs</p>
                 </div>
                 <div class="bg-amber-50 border border-amber-100 rounded-2xl p-3.5">
                   <span class="text-[11px] font-bold text-amber-700 uppercase">Pending Cosign</span>
-                  <p id="statPendingCount" class="text-2xl font-extrabold text-amber-900 mt-0.5">0</p>
+                  <p id="statPendingCount" class="text-2xl font-extrabold text-amber-900 mt-1">0</p>
                   <p id="statPendingHrs" class="text-xs text-amber-700 font-medium">0.0 hrs</p>
                 </div>
               </div>
             </div>
             <button id="viewPendingSessionsBtn" type="button"
-              class="w-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-semibold text-xs py-3 rounded-2xl transition cursor-pointer">
-              Review All Sessions &amp; Manager Cosigns &rarr;
+              class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs py-3 rounded-2xl transition cursor-pointer">
+              Review Pending &amp; Cosigned Entries →
             </button>
           </div>
         </div>
+
+        <p class="text-center text-[11px] text-slate-400">
+          Self-tracked log — verify hours meet CDCES definitions. Zero PHI.
+        </p>
       </section>
 
       <!-- ================================================================= -->
-      <!-- TAB 2: LOG HOURS (3-Tap Flow: Timer or Manual)                    -->
+      <!-- TAB 2: LOG HOURS (Timer OR Manual Duration, 3-Tap Mobile UX)      -->
       <!-- ================================================================= -->
-      <section id="tab-log" class="tab-panel hidden space-y-5 no-print">
-        <div class="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/80 shadow-sm max-w-2xl mx-auto">
-          <div class="flex items-center justify-between mb-5">
+      <section id="tab-log" class="tab-panel hidden space-y-5 no-print max-w-2xl mx-auto">
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-5">
+          <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-lg font-extrabold text-slate-900">Log Diabetes Education</h2>
-              <p class="text-xs text-slate-500">Server-confirmed timestamps • Immutable once saved</p>
+              <h2 class="text-lg font-extrabold text-slate-900">Log DCE Session</h2>
+              <p class="text-xs text-slate-500">Entries are immutable once saved and timestamped by Firestore server.</p>
             </div>
-            <!-- Mode Switcher -->
-            <div class="flex bg-slate-100 p-1 rounded-2xl">
-              <button id="modeTimerBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-sm transition">Timer</button>
-              <button id="modeManualBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 transition">Manual</button>
+            <!-- Mode Toggle -->
+            <div class="flex bg-slate-100 p-1 rounded-2xl shrink-0">
+              <button id="modeTimerBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-sm transition cursor-pointer">
+                Timer
+              </button>
+              <button id="modeManualBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 transition cursor-pointer">
+                Manual
+              </button>
             </div>
           </div>
 
-          <!-- Zero PHI Reminder -->
-          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-5 text-xs text-amber-900 font-medium">
-            <strong>Zero PHI:</strong> Do NOT enter patient name, MRN, DOB, or identifiable details.
-          </div>
-
-          <!-- TIMER MODE PANEL -->
-          <div id="timerModePanel" class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-5 mb-5 text-center space-y-3">
+          <!-- Mode A: Live Timer Panel -->
+          <div id="timerModePanel" class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-5 text-center space-y-4">
             <div id="timerDisplay" class="font-mono text-4xl sm:text-5xl font-extrabold text-indigo-950 tracking-tight">00:00:00</div>
             <p id="timerStatusText" class="text-xs text-indigo-700 font-medium">Ready to track session</p>
-            <div class="flex justify-center gap-3 pt-1">
+            <div class="flex justify-center gap-3">
               <button id="startTimerBtn" type="button"
                 class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-6 py-3 rounded-2xl shadow-md shadow-indigo-500/20 transition cursor-pointer">
                 Start Timer
@@ -516,121 +486,121 @@
                 Stop Timer
               </button>
               <button id="resetTimerBtn" type="button"
-                class="hidden bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-semibold text-xs px-4 py-3 rounded-2xl transition cursor-pointer">
-                Discard
+                class="hidden bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-sm px-4 py-3 rounded-2xl transition cursor-pointer">
+                Reset
               </button>
             </div>
           </div>
 
-          <!-- MANUAL DURATION PANEL -->
-          <div id="manualModePanel" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-5 space-y-3">
-            <label class="block text-xs font-bold text-slate-700">Manual Duration Attestation (Max 16 hrs / entry)</label>
+          <!-- Mode B: Manual Duration Attestation Panel -->
+          <div id="manualModePanel" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <label class="block text-xs font-bold text-slate-700">Manual Duration Attestation (Max 16 hrs per entry)</label>
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <span class="text-[11px] text-slate-500 font-semibold block mb-1">Hours (0–16)</span>
+                <label for="manualHoursInput" class="block text-[11px] text-slate-500 mb-1">Hours (0–16)</label>
                 <input id="manualHoursInput" type="number" min="0" max="16" value="0"
-                  class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
               <div>
-                <span class="text-[11px] text-slate-500 font-semibold block mb-1">Minutes (0–59)</span>
+                <label for="manualMinutesInput" class="block text-[11px] text-slate-500 mb-1">Minutes (0–59)</label>
                 <input id="manualMinutesInput" type="number" min="0" max="59" value="30"
-                  class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
             </div>
-            <!-- Quick Preset Pills -->
             <div class="flex flex-wrap gap-2 pt-1">
-              <button type="button" data-preset-min="15" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl">15m</button>
-              <button type="button" data-preset-min="30" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl">30m</button>
-              <button type="button" data-preset-min="45" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl">45m</button>
-              <button type="button" data-preset-min="60" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl">1 hr</button>
-              <button type="button" data-preset-min="120" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl">2 hrs</button>
+              <button type="button" data-preset-min="15" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl cursor-pointer">15m</button>
+              <button type="button" data-preset-min="30" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl cursor-pointer">30m</button>
+              <button type="button" data-preset-min="45" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl cursor-pointer">45m</button>
+              <button type="button" data-preset-min="60" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl cursor-pointer">1h</button>
+              <button type="button" data-preset-min="90" class="preset-min-btn text-xs font-semibold bg-white border border-slate-200 hover:border-indigo-400 px-3 py-1.5 rounded-xl cursor-pointer">1.5h</button>
             </div>
           </div>
 
-          <!-- Required Category Selection (Tap 2) -->
-          <div class="mb-5">
+          <!-- Category Selection (Required) -->
+          <div>
             <label class="block text-xs font-bold text-slate-700 mb-2">CDCES Activity Category <span class="text-rose-500">*</span></label>
-            <div id="categorySelectorGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="categoryButtonsGrid">
               <button type="button" data-category="individual education" class="cat-pill text-left p-3.5 rounded-2xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 font-bold text-xs transition cursor-pointer">
                 Individual Education
-                <span class="block text-[11px] font-normal text-indigo-700 mt-0.5">1-on-1 bedside / patient &amp; family teaching</span>
+                <span class="block text-[11px] font-normal text-indigo-700 mt-0.5">1-on-1 insulin, CGM, diet, sick day</span>
               </button>
               <button type="button" data-category="group education" class="cat-pill text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs transition cursor-pointer">
                 Group Education
-                <span class="block text-[11px] font-normal text-slate-500 mt-0.5">Structured class or group diabetes session</span>
+                <span class="block text-[11px] font-normal text-slate-500 mt-0.5">Structured group DSMES classes</span>
               </button>
               <button type="button" data-category="care coordination" class="cat-pill text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs transition cursor-pointer">
                 Care Coordination
-                <span class="block text-[11px] font-normal text-slate-500 mt-0.5">Discharge planning, insulin transition, referrals</span>
+                <span class="block text-[11px] font-normal text-slate-500 mt-0.5">Discharge planning, endo referrals</span>
               </button>
               <button type="button" data-category="other DCE activity" class="cat-pill text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs transition cursor-pointer">
                 Other DCE Activity
-                <span class="block text-[11px] font-normal text-slate-500 mt-0.5">Curriculum, staff diabetes education, QI</span>
+                <span class="block text-[11px] font-normal text-slate-500 mt-0.5">Protocol dev, staff education, QI</span>
               </button>
             </div>
           </div>
 
-          <!-- Optional Details (Collapsible or Compact) -->
-          <div class="space-y-4 mb-6">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="inputUnit" class="block text-xs font-bold text-slate-700 mb-1">Unit (Optional)</label>
-                <input id="inputUnit" type="text" maxlength="30" placeholder="e.g., PCU"
-                  class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-              </div>
-              <div>
-                <label for="inputRoom" class="block text-xs font-bold text-slate-700 mb-1">Room # (Optional, max 10 chars)</label>
-                <input id="inputRoom" type="text" maxlength="10" placeholder="Leave blank if unsure"
-                  class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <p id="roomPhiWarning" class="text-[11px] text-amber-700 mt-1 leading-snug">
-                  Sensitive: Room # combined with date/time &amp; diabetes education may be re-identifiable. Leave blank unless required.
-                </p>
-              </div>
-            </div>
-
+          <!-- Optional Fields with PHI & Room Warnings -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="inputTopic" class="block text-xs font-bold text-slate-700 mb-1">Education Topic (Optional)</label>
-              <input id="inputTopic" type="text" maxlength="100" placeholder="e.g., Basal-bolus insulin pen teaching, hypoglycemia survival skills"
+              <label for="inputUnit" class="block text-xs font-bold text-slate-700 mb-1">Unit (Optional)</label>
+              <input id="inputUnit" type="text" maxlength="30" placeholder="e.g., PCU" value="PCU"
                 class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
-
             <div>
-              <div class="flex items-center justify-between mb-1">
-                <label for="inputNotes" class="block text-xs font-bold text-slate-700">De-Identified Notes (Optional, max 500 chars)</label>
-                <span id="notesCharCount" class="text-[11px] text-slate-400">0 / 500</span>
-              </div>
-              <textarea id="inputNotes" rows="3" maxlength="500" placeholder="De-identified summary only (NO patient name, MRN, DOB, or identifiers)..."
-                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+              <label for="inputRoom" class="block text-xs font-bold text-slate-700 mb-1">Room Number (Optional, max 10)</label>
+              <input id="inputRoom" type="text" maxlength="10" placeholder="Leave blank if unsure"
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
           </div>
 
-          <!-- Save Button (Tap 3) -->
+          <!-- Room Number Sensitivity Warning -->
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-[11px] text-amber-900 leading-relaxed">
+            <strong>Sensitive Room Warning:</strong> A room number combined with date/time and diabetes education can be considered sensitive/identifying in hospital compliance audits. Leave Room blank unless strictly required by your supervisor.
+          </div>
+
+          <div>
+            <label for="inputTopic" class="block text-xs font-bold text-slate-700 mb-1">Education Topic (Optional)</label>
+            <input id="inputTopic" type="text" maxlength="100" placeholder="e.g., Basal-bolus insulin pen teaching, hypoglycemia rescue"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="inputNotes" class="text-xs font-bold text-slate-700">De-Identified Notes (Optional, max 500)</label>
+              <span id="notesCharCount" class="text-[11px] text-slate-400">0 / 500</span>
+            </div>
+            <textarea id="inputNotes" rows="3" maxlength="500"
+              placeholder="ZERO PHI: Do NOT include patient name, MRN, DOB, age, or identifying details."
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+
           <button id="saveSessionBtn" type="button"
-            class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 active:scale-[0.99] text-white font-bold py-4 px-6 rounded-2xl shadow-lg shadow-indigo-500/25 transition cursor-pointer">
+            class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold py-4 px-6 rounded-2xl shadow-lg shadow-indigo-500/25 transition cursor-pointer">
             Save Immutable Session Record
           </button>
-          <p class="text-[11px] text-center text-slate-400 mt-2.5">
-            IP recorded server-side only if Cloud Function deployed. Entries cannot be edited or deleted after saving.
+
+          <p class="text-[11px] text-slate-400 text-center">
+            No Edit or Delete after saving • Official time confirmed by Firestore server • IP recorded server-side only if function deployed.
           </p>
         </div>
       </section>
 
       <!-- ================================================================= -->
-      <!-- TAB 3: SESSIONS LIST (Chronological + Cosign Action)              -->
+      <!-- TAB 3: SESSIONS LIST (Chronological, Immutable, Cosign Action)    -->
       <!-- ================================================================= -->
       <section id="tab-sessions" class="tab-panel hidden space-y-4 no-print">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-lg font-extrabold text-slate-900">Education Sessions</h2>
-            <p class="text-xs text-slate-500">Server-confirmed chronological log • Tap a pending entry for Manager Cosign</p>
+            <h2 class="text-lg font-extrabold text-slate-900">Logged Sessions</h2>
+            <p class="text-xs text-slate-500">Tap any pending entry to capture a Manager / Charge RN finger signature.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <select id="sessionStatusFilter" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <div class="flex gap-2">
+            <select id="sessionStatusFilter" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700">
               <option value="all">All Statuses</option>
               <option value="pending-cosign">Pending Cosign</option>
               <option value="cosigned">Cosigned</option>
             </select>
-            <select id="sessionCategoryFilter" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select id="sessionCategoryFilter" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700">
               <option value="all">All Categories</option>
               <option value="individual education">Individual Education</option>
               <option value="group education">Group Education</option>
@@ -640,31 +610,32 @@
           </div>
         </div>
 
-        <div id="sessionsListContainer" class="space-y-3">
-          <!-- Populated dynamically -->
-        </div>
+        <div id="sessionsListContainer" class="space-y-3"></div>
       </section>
 
       <!-- ================================================================= -->
       <!-- TAB 4: EXPORT (CSV & Printable CDCES Summary)                     -->
       <!-- ================================================================= -->
       <section id="tab-export" class="tab-panel hidden space-y-5">
-        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm no-print">
-          <h2 class="text-lg font-extrabold text-slate-900 mb-1">Export CDCES Documentation</h2>
-          <p class="text-xs text-slate-500 mb-5">Computed dynamically from immutable server-timestamped entries.</p>
+        <!-- Export Filter Controls (Hidden on Print) -->
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4 no-print">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Export for CDCES Application</h2>
+            <p class="text-xs text-slate-500">All totals are computed dynamically from immutable session documents.</p>
+          </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-5">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
               <label for="exportStartDate" class="block text-[11px] font-bold text-slate-600 mb-1">Start Date</label>
-              <input id="exportStartDate" type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold" />
+              <input id="exportStartDate" type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
             </div>
             <div>
               <label for="exportEndDate" class="block text-[11px] font-bold text-slate-600 mb-1">End Date</label>
-              <input id="exportEndDate" type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold" />
+              <input id="exportEndDate" type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
             </div>
             <div>
               <label for="exportCategory" class="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
-              <select id="exportCategory" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold">
+              <select id="exportCategory" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
                 <option value="all">All Categories</option>
                 <option value="individual education">Individual Education</option>
                 <option value="group education">Group Education</option>
@@ -674,7 +645,7 @@
             </div>
             <div>
               <label for="exportStatus" class="block text-[11px] font-bold text-slate-600 mb-1">Cosign Status</label>
-              <select id="exportStatus" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold">
+              <select id="exportStatus" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
                 <option value="all">All Entries</option>
                 <option value="cosigned">Cosigned Only</option>
                 <option value="pending-cosign">Pending Only</option>
@@ -682,7 +653,7 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-3">
+          <div class="flex flex-wrap gap-3 pt-1">
             <button id="downloadCsvBtn" type="button"
               class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-5 py-3 rounded-2xl shadow-sm transition cursor-pointer">
               Download CSV
@@ -694,65 +665,46 @@
           </div>
         </div>
 
-        <!-- Printable Report Preview -->
-        <div id="printReportArea" class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
-          <div class="border-b border-slate-200 pb-4 mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <!-- Printable CDCES Summary Sheet -->
+        <div id="printReportArea" class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-4">
             <div>
               <h3 class="text-lg font-extrabold text-slate-900">CDES Track — CDCES Hours Summary</h3>
-              <p id="printMetaOwner" class="text-xs text-slate-600 mt-0.5"></p>
+              <p id="printMetaOwner" class="text-xs text-slate-600"></p>
               <p id="printMetaRange" class="text-xs text-slate-500"></p>
             </div>
-            <div class="text-left sm:text-right">
-              <span class="text-[11px] uppercase font-bold text-slate-400 block">Filtered Total</span>
-              <span id="printFilteredTotal" class="text-2xl font-extrabold text-indigo-700">0.00 hrs</span>
+            <div class="sm:text-right">
+              <span class="text-[11px] uppercase font-bold text-slate-500">Filtered Total</span>
+              <p id="printFilteredTotal" class="text-2xl font-extrabold text-indigo-700">0.00 hrs</p>
             </div>
           </div>
 
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+            <table class="w-full text-left text-xs border-collapse">
               <thead>
-                <tr class="border-b-2 border-slate-200 text-slate-500 uppercase text-[10px]">
+                <tr class="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
                   <th class="py-2 pr-3">Server Date/Time</th>
                   <th class="py-2 pr-3">Category</th>
                   <th class="py-2 pr-3">Duration</th>
-                  <th class="py-2 pr-3">Unit / Room / Topic</th>
-                  <th class="py-2 pr-3">Status &amp; Cosign</th>
+                  <th class="py-2 pr-3">Details (Zero PHI)</th>
+                  <th class="py-2 pr-3">Verification</th>
+                  <th class="py-2">Signature</th>
                 </tr>
               </thead>
               <tbody id="printTableBody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
 
-          <p class="text-[10px] text-slate-400 mt-6 pt-3 border-t border-slate-100">
-            Self-tracked log — verify hours meet CDCES definitions. Zero PHI. Workflow manager cosignatures verify supervisor presence via Google authentication on-device.
+          <p class="text-[10px] text-slate-400 pt-2 border-t border-slate-100">
+            Self-tracked log — verify hours meet CDCES definitions. Zero PHI. Workflow signatures are internal attestations captured on-device and stored with Firestore server timestamps, not legal e-signatures.
           </p>
         </div>
       </section>
 
       <!-- ================================================================= -->
-      <!-- TAB 5: SETTINGS (Manager Allowlist, Categories, Disclaimer)       -->
+      <!-- TAB 5: SETTINGS (Categories & Integrity Disclaimer)               -->
       <!-- ================================================================= -->
       <section id="tab-settings" class="tab-panel hidden space-y-5 no-print max-w-2xl mx-auto">
-        <!-- Manager Allowlist Editor -->
-        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
-          <h2 class="text-base font-extrabold text-slate-900 mb-1">Manager Cosign Allowlist</h2>
-          <p class="text-xs text-slate-500 mb-4">
-            Only Google accounts listed here can cosign your pending entries. Stored in Firestore <code class="bg-slate-100 px-1.5 py-0.5 rounded">appConfig/settings</code>.
-          </p>
-
-          <div class="flex gap-2 mb-4">
-            <input id="newManagerEmailInput" type="email" placeholder="manager@hospital.org"
-              class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <button id="addManagerEmailBtn" type="button"
-              class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition cursor-pointer shrink-0">
-              Add Email
-            </button>
-          </div>
-
-          <ul id="managerAllowlistUl" class="space-y-2"></ul>
-          <p id="allowlistOwnerHint" class="text-[11px] text-slate-400 mt-3"></p>
-        </div>
-
         <!-- CDCES Categories Reference -->
         <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
           <h3 class="text-base font-extrabold text-slate-900 mb-3">CDCES Activity Categories</h3>
@@ -768,8 +720,9 @@
         <div class="bg-slate-100 border border-slate-200 rounded-3xl p-5 text-xs text-slate-600 space-y-2">
           <p class="font-bold text-slate-900">Disclaimer &amp; Data Integrity</p>
           <p><strong>Self-tracked log - verify hours meet CDCES definitions. Zero PHI.</strong></p>
+          <p>Manager / Charge RN cosignatures are captured directly on-device with finger/mouse on the same signed-in account and saved as an immutable PNG in Firebase Storage plus stroke data in Firestore.</p>
           <p>IP recorded server-side only if Cloud Function deployed. Client browsers cannot reliably read public IP addresses, and hospital NAT/VPN IPs are shared across devices.</p>
-          <p>Immutability is enforced by Firestore and Storage Security Rules (create-only for RN, one-time cosign update for allowlisted managers, deny-all delete). Note that Firebase project owners retain console administrative privileges.</p>
+          <p>Immutability is enforced by Firestore and Storage Security Rules (create-only hours, one-time cosign update without altering hours/timestamps, deny-all delete). Note that Firebase project owners retain console administrative privileges.</p>
         </div>
       </section>
     </main>
@@ -816,8 +769,6 @@
       collection,
       doc,
       addDoc,
-      getDoc,
-      setDoc,
       updateDoc,
       query,
       where,
@@ -827,7 +778,8 @@
     import {
       getStorage,
       ref as storageRef,
-      uploadBytes
+      uploadBytes,
+      getDownloadURL
     } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js';
 
     /**
@@ -853,15 +805,8 @@
     /**
      * =========================================================================
      * CONFIG & CONSTANTS
-     * TODO: Edit HARDCODED_MANAGER_ALLOWLIST with your unit manager Google emails
-     *       (Also configurable at runtime in Settings -> appConfig/settings)
      * =========================================================================
      */
-    const HARDCODED_MANAGER_ALLOWLIST = [
-      // TODO: Replace with real manager Google email addresses (lowercase)
-      'manager.demo@example.com'
-    ];
-
     const CDCES_CATEGORIES = [
       'individual education',
       'group education',
@@ -889,8 +834,6 @@
       user: null,
       sessions: [],
       unsubscribeSessions: null,
-      allowlist: [...HARDCODED_MANAGER_ALLOWLIST],
-      configOwnerUid: null,
       activeTab: 'dashboard',
       logMode: 'timer', // 'timer' | 'manual'
       selectedCategory: 'individual education',
@@ -899,10 +842,8 @@
       timerStartMs: null,
       timerElapsedMs: 0,
       timerIntervalId: null,
-      // Manager Cosign flow state
-      cosignFlowActive: false,
+      // Manager / Charge Cosign flow state
       cosignTargetSession: null,
-      cosignManagerUser: null,
       // Offline queue count
       offlineQueueCount: 0
     };
@@ -994,6 +935,61 @@
       return start;
     }
 
+    /** Render a crisp inline SVG from stored normalized stroke points (guaranteed to print on PDF) */
+    function renderSignatureSvg(strokePointsJson, extraClass = 'h-11 w-32') {
+      if (!strokePointsJson) return '';
+      try {
+        const strokes = typeof strokePointsJson === 'string'
+          ? JSON.parse(strokePointsJson)
+          : strokePointsJson;
+        if (!Array.isArray(strokes) || strokes.length === 0) return '';
+
+        const paths = strokes
+          .map((stroke) => {
+            if (!Array.isArray(stroke) || stroke.length < 2) return '';
+            const coords = stroke
+              .filter((pt) => Array.isArray(pt) && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1])))
+              .map((pt) => `${(Number(pt[0]) * 240).toFixed(1)} ${(Number(pt[1]) * 80).toFixed(1)}`);
+            if (coords.length < 2) return '';
+            return `<path d="M ${coords[0]} L ${coords.slice(1).join(' L ')}" fill="none" stroke="#1e1b4b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />`;
+          })
+          .filter(Boolean)
+          .join('');
+
+        if (!paths) return '';
+        return `<svg viewBox="0 0 240 80" class="${extraClass} block" aria-label="Cosign signature">${paths}</svg>`;
+      } catch {
+        return '';
+      }
+    }
+
+    /** Build resilient signature markup: uses Firebase Storage PNG with automatic inline SVG fallback */
+    function buildSignatureHtml(cosign, boxClass = 'h-12 max-w-[180px]') {
+      if (!cosign) return '';
+      const svgFallback = renderSignatureSvg(cosign.signatureStrokePoints, 'h-full w-full');
+
+      if (cosign.signatureImageUrl) {
+        return `
+          <div class="print-sig-box inline-flex items-center justify-center bg-slate-50 border border-slate-200 rounded-lg p-1 ${boxClass}">
+            <img src="${escapeHtml(cosign.signatureImageUrl)}" alt="Cosign signature"
+              class="h-full max-w-full object-contain"
+              onerror="this.style.display='none'; if(this.nextElementSibling){ this.nextElementSibling.classList.remove('hidden'); }" />
+            ${svgFallback ? `<div class="hidden h-full w-full">${svgFallback}</div>` : ''}
+          </div>
+        `;
+      }
+
+      if (svgFallback) {
+        return `
+          <div class="print-sig-box inline-flex items-center justify-center bg-slate-50 border border-slate-200 rounded-lg p-1 ${boxClass}">
+            ${svgFallback}
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
     // =========================================================================
     // OFFLINE QUEUE (IndexedDB — scoped by ownerUid, never backdates time)
     // =========================================================================
@@ -1074,7 +1070,7 @@
     }
 
     async function syncOfflineQueue() {
-      if (!navigator.onLine || !state.user || state.cosignFlowActive) return;
+      if (!navigator.onLine || !state.user) return;
       const queued = await getQueuedSessionsForUser(state.user.uid);
       if (queued.length === 0) return;
 
@@ -1153,9 +1149,6 @@
     });
 
     onAuthStateChanged(auth, async (user) => {
-      // If we are actively inside the Manager Cosign flow, let the cosign controller handle auth state
-      if (state.cosignFlowActive) return;
-
       const authGate = document.getElementById('authGateScreen');
       const appShell = document.getElementById('appShell');
 
@@ -1171,7 +1164,6 @@
       authGate.classList.add('hidden');
       appShell.classList.remove('hidden');
 
-      await loadAllowlistConfig();
       subscribeToUserSessions(user.uid);
       await refreshOfflineQueueBanner();
       if (navigator.onLine) {
@@ -1180,30 +1172,8 @@
     });
 
     // =========================================================================
-    // FIRESTORE DATA: ALLOWLIST CONFIG & EDUCATION SESSIONS
+    // FIRESTORE DATA: EDUCATION SESSIONS
     // =========================================================================
-    async function loadAllowlistConfig() {
-      try {
-        const snap = await getDoc(doc(db, 'appConfig', 'settings'));
-        if (snap.exists()) {
-          const data = snap.data();
-          const remoteList = Array.isArray(data.allowlistedManagers) ? data.allowlistedManagers : [];
-          state.allowlist = Array.from(new Set([
-            ...HARDCODED_MANAGER_ALLOWLIST.map((e) => e.toLowerCase()),
-            ...remoteList.map((e) => String(e).trim().toLowerCase()).filter(Boolean)
-          ]));
-          state.configOwnerUid = data.ownerUid || null;
-        } else {
-          state.allowlist = [...HARDCODED_MANAGER_ALLOWLIST.map((e) => e.toLowerCase())];
-          state.configOwnerUid = state.user?.uid || null;
-        }
-      } catch (err) {
-        console.warn('Could not read appConfig/settings (using fallback allowlist):', err);
-        state.allowlist = [...HARDCODED_MANAGER_ALLOWLIST.map((e) => e.toLowerCase())];
-      }
-      renderAllowlistSettings();
-    }
-
     function subscribeToUserSessions(uid) {
       if (state.unsubscribeSessions) {
         state.unsubscribeSessions();
@@ -1653,17 +1623,20 @@
 
         const cosignSection = isCosigned
           ? `
-            <div class="mt-3 pt-3 border-t border-slate-100 text-[11px] text-emerald-800 flex flex-wrap items-center justify-between gap-2">
-              <span><strong>Cosigned by:</strong> ${escapeHtml(s.cosign.managerEmail)}</span>
-              <span class="text-slate-500">${escapeHtml(formatServerTimestamp(s.cosign.cosignedAt))}</span>
+            <div class="mt-3 pt-3 border-t border-slate-100 text-[11px] text-emerald-800 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span><strong>Cosigned by:</strong> ${escapeHtml(s.cosign.signerName || s.cosign.managerEmail || 'Supervisor')}${s.cosign.signerRole ? ` (${escapeHtml(s.cosign.signerRole)})` : ''}</span>
+                <span class="text-slate-500">${escapeHtml(formatServerTimestamp(s.cosign.cosignedAt))}</span>
+              </div>
+              ${buildSignatureHtml(s.cosign, 'h-12 max-w-[200px]')}
             </div>
           `
           : `
             <div class="mt-3 pt-3 border-t border-amber-200/70 flex items-center justify-between gap-2">
-              <span class="text-[11px] text-amber-800 font-medium">Awaiting supervisor verification</span>
+              <span class="text-[11px] text-amber-800 font-medium">Awaiting Charge / Manager signature</span>
               <button type="button" data-cosign-id="${escapeHtml(s.id)}"
                 class="open-cosign-btn bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition cursor-pointer">
-                Manager Cosign
+                Manager / Charge Sign
               </button>
             </div>
           `;
@@ -1713,7 +1686,7 @@
     });
 
     // =========================================================================
-    // MANAGER COSIGN FLOW (Separate Google Login + Allowlist + Signature Pad)
+    // MANAGER / CHARGE RN COSIGN FLOW (Same Account + Finger Signature Pad)
     // =========================================================================
     const sigCanvas = document.getElementById('signatureCanvas');
     const sigCtx = sigCanvas.getContext('2d');
@@ -1815,14 +1788,7 @@
         showToast('This entry is already cosigned and locked.', 'info');
         return;
       }
-      state.cosignFlowActive = true;
       state.cosignTargetSession = session;
-      state.cosignManagerUser = null;
-
-      document.getElementById('managerAuthError').classList.add('hidden');
-      document.getElementById('managerLoginStep').classList.remove('hidden');
-      document.getElementById('managerSignStep').classList.add('hidden');
-      document.getElementById('managerCompleteStep').classList.add('hidden');
 
       const summaryHtml = `
         <div><strong>RN:</strong> ${escapeHtml(session.ownerEmail)}</div>
@@ -1831,100 +1797,57 @@
         <div><strong>Server Time:</strong> ${escapeHtml(formatServerTimestamp(session.createdAt))}</div>
         ${session.topic ? `<div><strong>Topic:</strong> ${escapeHtml(session.topic)}</div>` : ''}
       `;
-      document.getElementById('cosignPreviewSummary').innerHTML = summaryHtml;
       document.getElementById('cosignVerifyDetails').innerHTML = summaryHtml;
+      document.getElementById('cosignSignerNameInput').value = '';
       document.getElementById('managerCosignOverlay').classList.remove('hidden');
+      clearSignaturePad();
+      requestAnimationFrame(resizeSignatureCanvas);
     }
 
-    document.getElementById('cancelManagerCosignBtn').addEventListener('click', async () => {
+    document.getElementById('cancelManagerCosignBtn').addEventListener('click', () => {
       document.getElementById('managerCosignOverlay').classList.add('hidden');
-      const hadSwitchedAccount = state.cosignManagerUser !== null;
-      state.cosignFlowActive = false;
       state.cosignTargetSession = null;
-      state.cosignManagerUser = null;
-
-      if (hadSwitchedAccount) {
-        // Ensure manager session does not linger in RN workspace
-        clearLocalState();
-        await signOut(auth);
-        showToast('Manager signed out. Please sign back in with your RN Google account.', 'info');
-      }
     });
 
-    // Separate Google Sign-In for Manager
-    document.getElementById('managerGoogleLoginBtn').addEventListener('click', async () => {
-      const errEl = document.getElementById('managerAuthError');
-      errEl.classList.add('hidden');
-
-      try {
-        // Sign out RN before manager authenticates on the same device
-        if (state.unsubscribeSessions) {
-          state.unsubscribeSessions();
-          state.unsubscribeSessions = null;
-        }
-        await signOut(auth);
-
-        const result = await signInWithPopup(auth, createGoogleProvider());
-        const managerUser = result.user;
-        const managerEmail = (managerUser.email || '').toLowerCase();
-
-        // 1. Block RN from cosigning their own entry
-        if (managerUser.uid === state.cosignTargetSession.ownerUid) {
-          await signOut(auth);
-          errEl.textContent = 'Self-cosigning is prohibited. A different allowlisted manager Google account must sign in.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-
-        // 2. Refresh allowlist from Firestore & verify manager email
-        await loadAllowlistConfig();
-        if (!state.allowlist.includes(managerEmail)) {
-          await signOut(auth);
-          errEl.textContent = `Access denied: ${managerEmail} is not on the Manager Allowlist. Ask the RN to add this email in Settings.`;
-          errEl.classList.remove('hidden');
-          return;
-        }
-
-        // Manager verified -> proceed to signature pad
-        state.cosignManagerUser = managerUser;
-        document.getElementById('verifiedManagerEmail').textContent = managerEmail;
-        document.getElementById('managerLoginStep').classList.add('hidden');
-        document.getElementById('managerSignStep').classList.remove('hidden');
-        clearSignaturePad();
-        requestAnimationFrame(resizeSignatureCanvas);
-      } catch (err) {
-        console.error('Manager Google sign-in error:', err);
-        errEl.textContent = err?.message || 'Manager Google sign-in failed or was cancelled.';
-        errEl.classList.remove('hidden');
-      }
-    });
-
-    // Confirm & Lock Cosign
+    // Confirm & Lock Cosign (Stores PNG in Firebase Storage + Metadata/Strokes in Firestore)
     document.getElementById('confirmCosignBtn').addEventListener('click', async () => {
-      if (!state.cosignManagerUser || !state.cosignTargetSession) return;
+      if (!state.user || !state.cosignTargetSession) return;
+
+      const signerName = document.getElementById('cosignSignerNameInput').value.trim().slice(0, 80);
+      const signerRole = document.getElementById('cosignSignerRoleInput').value;
+
+      if (!signerName) {
+        showToast('Please enter the Manager or Charge RN name.', 'warning');
+        return;
+      }
+
       const totalPoints = sigStrokes.reduce((acc, s) => acc + s.length, 0);
       if (totalPoints < 5) {
-        showToast('Please draw a signature before confirming.', 'warning');
+        showToast('Please draw a signature with your finger or mouse before confirming.', 'warning');
         return;
       }
 
       const btn = document.getElementById('confirmCosignBtn');
       btn.disabled = true;
-      btn.textContent = 'Locking Cosign…';
+      btn.textContent = 'Saving Signature…';
 
       const sessionId = state.cosignTargetSession.id;
-      const managerUid = state.cosignManagerUser.uid;
-      const managerEmail = (state.cosignManagerUser.email || '').toLowerCase();
       let signatureStoragePath = null;
+      let signatureImageUrl = null;
 
-      // Upload signature PNG to cdestrack Storage bucket (never store large base64 in Firestore)
+      // Upload signature PNG to cdestrack Firebase Storage bucket
       try {
         const pngBlob = await new Promise((resolve) => sigCanvas.toBlob(resolve, 'image/png'));
         if (pngBlob) {
-          const path = `signatures/${sessionId}/${managerUid}.png`;
+          const path = `signatures/${sessionId}/cosign.png`;
           const sRef = storageRef(storage, path);
           await uploadBytes(sRef, pngBlob, { contentType: 'image/png' });
           signatureStoragePath = path;
+          try {
+            signatureImageUrl = await getDownloadURL(sRef);
+          } catch {
+            // URL lookup optional; storage path is still saved
+          }
         }
       } catch (storageErr) {
         // Fail gracefully if Storage is unavailable; compact stroke points still preserve signature
@@ -1935,39 +1858,30 @@
       const compactStrokes = JSON.stringify(sigStrokes.slice(0, 40));
 
       try {
-        // Update ONLY cosign + status (enforced by Firestore Security Rules)
+        // Update ONLY cosign + status (enforced once-only by Firestore Security Rules)
         await updateDoc(doc(db, 'educationSessions', sessionId), {
           status: 'cosigned',
           cosign: {
-            managerUid,
-            managerEmail,
+            signerName,
+            signerRole,
+            signedOnDeviceByUid: state.user.uid,
             cosignedAt: serverTimestamp(),
             signatureStoragePath,
+            signatureImageUrl,
             signatureStrokePoints: compactStrokes
           }
         });
 
-        document.getElementById('managerSignStep').classList.add('hidden');
-        document.getElementById('managerCompleteStep').classList.remove('hidden');
-        showToast('Session cosigned and permanently locked.', 'success');
+        document.getElementById('managerCosignOverlay').classList.add('hidden');
+        state.cosignTargetSession = null;
+        showToast('Signature saved to Firebase and session permanently locked.', 'success');
       } catch (err) {
         console.error('Cosign Firestore update error:', err);
-        showToast('Cosign failed. Verify Firestore rules allow this manager to cosign.', 'error');
+        showToast('Cosign failed. Verify updated Firestore rules are deployed.', 'error');
       } finally {
         btn.disabled = false;
         btn.textContent = 'Confirm & Lock Cosign';
       }
-    });
-
-    // Switch Back to RN Account cleanly
-    document.getElementById('switchBackToRnBtn').addEventListener('click', async () => {
-      document.getElementById('managerCosignOverlay').classList.add('hidden');
-      state.cosignFlowActive = false;
-      state.cosignTargetSession = null;
-      state.cosignManagerUser = null;
-      clearLocalState();
-      await signOut(auth);
-      showToast('Manager signed out. Sign in with your RN Google account.', 'info');
     });
 
     // =========================================================================
@@ -2004,22 +1918,29 @@
 
       const tbody = document.getElementById('printTableBody');
       if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">No entries match the selected filters.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">No entries match the selected filters.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = rows.map((s) => {
         const details = [s.unit, s.roomNumber ? `Rm ${s.roomNumber}` : null, s.topic].filter(Boolean).join(' • ');
+        const signerLabel = s.cosign
+          ? `${s.cosign.signerName || s.cosign.managerEmail || 'Supervisor'}${s.cosign.signerRole ? ` (${s.cosign.signerRole})` : ''}`
+          : '';
         const cosignText = s.status === 'cosigned' && s.cosign
-          ? `Cosigned by ${s.cosign.managerEmail} (${formatServerTimestamp(s.cosign.cosignedAt)})`
-          : 'Pending Cosign';
+          ? `<div class="font-semibold text-emerald-800">${escapeHtml(signerLabel)}</div><div class="text-[10px] text-slate-500">${escapeHtml(formatServerTimestamp(s.cosign.cosignedAt))}</div>`
+          : '<span class="text-amber-700 font-medium">Pending Cosign</span>';
+        const sigCell = s.status === 'cosigned' && s.cosign
+          ? (buildSignatureHtml(s.cosign, 'h-11 w-32') || '<span class="text-[10px] text-slate-400">On file</span>')
+          : '<span class="text-[10px] text-slate-400">—</span>';
         return `
           <tr>
-            <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(formatServerTimestamp(s.createdAt))}</td>
-            <td class="py-2.5 pr-3 capitalize font-medium">${escapeHtml(s.category)}</td>
-            <td class="py-2.5 pr-3 whitespace-nowrap font-bold">${(s.durationMinutes / 60).toFixed(2)} hrs (${s.durationMinutes}m)</td>
-            <td class="py-2.5 pr-3">${escapeHtml(details || '—')}${s.notes ? `<div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(s.notes)}</div>` : ''}</td>
-            <td class="py-2.5 pr-3 text-[11px]">${escapeHtml(cosignText)}</td>
+            <td class="py-2.5 pr-3 whitespace-nowrap align-top">${escapeHtml(formatServerTimestamp(s.createdAt))}</td>
+            <td class="py-2.5 pr-3 capitalize font-medium align-top">${escapeHtml(s.category)}</td>
+            <td class="py-2.5 pr-3 whitespace-nowrap font-bold align-top">${(s.durationMinutes / 60).toFixed(2)} hrs (${s.durationMinutes}m)</td>
+            <td class="py-2.5 pr-3 align-top">${escapeHtml(details || '—')}${s.notes ? `<div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(s.notes)}</div>` : ''}</td>
+            <td class="py-2.5 pr-3 text-[11px] align-top">${cosignText}</td>
+            <td class="py-2.5 align-top">${sigCell}</td>
           </tr>
         `;
       }).join('');
@@ -2049,7 +1970,8 @@
         'De-Identified Notes',
         'Status',
         'RN Email',
-        'Manager Email',
+        'Cosigner Name',
+        'Cosigner Role',
         'Cosigned Server Time',
         'Signature Storage Path'
       ];
@@ -2069,107 +1991,28 @@
           s.notes || '',
           s.status,
           s.ownerEmail || '',
-          s.cosign?.managerEmail || '',
+          s.cosign?.signerName || s.cosign?.managerEmail || '',
+          s.cosign?.signerRole || '',
           s.cosign?.cosignedAt ? formatServerTimestamp(s.cosign.cosignedAt) : '',
-          s.cosign?.signatureStoragePath || ''
-        ].map(csvEscape).join(','));
-      }
-
-      const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `cdes-track-export-${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showToast(`Exported ${rows.length} session(s) to CSV.`, 'success');
-    });
-
-    document.getElementById('printSummaryBtn').addEventListener('click', () => {
+    document.getElementById('printSummaryBtn').addEventListener('click', async () => {
       renderExportPreview();
+      // Wait briefly for all signature PNGs in the print table to finish loading before opening the PDF print dialog
+      const imgs = Array.from(document.querySelectorAll('#printReportArea img'));
+      if (imgs.length > 0) {
+        await Promise.race([
+          Promise.all(
+            imgs.map((img) => {
+              if (img.complete) return Promise.resolve();
+              return new Promise((resolve) => {
+                img.addEventListener('load', resolve, { once: true });
+                img.addEventListener('error', resolve, { once: true });
+              });
+            })
+          ),
+          new Promise((resolve) => setTimeout(resolve, 2500))
+        ]);
+      }
       window.print();
-    });
-
-    // =========================================================================
-    // SETTINGS: MANAGER ALLOWLIST EDITOR (Owner Only)
-    // =========================================================================
-    function renderAllowlistSettings() {
-      const ul = document.getElementById('managerAllowlistUl');
-      const hint = document.getElementById('allowlistOwnerHint');
-      const isOwner = !state.configOwnerUid || state.configOwnerUid === state.user?.uid;
-
-      document.getElementById('newManagerEmailInput').disabled = !isOwner;
-      document.getElementById('addManagerEmailBtn').disabled = !isOwner;
-      hint.textContent = isOwner
-        ? 'You are the owner of this allowlist configuration.'
-        : 'Read-only: Only the app owner can modify the manager allowlist.';
-
-      if (state.allowlist.length === 0) {
-        ul.innerHTML = `<li class="text-xs text-slate-400 italic">No manager emails configured yet.</li>`;
-        return;
-      }
-
-      ul.innerHTML = state.allowlist.map((email) => {
-        const isHardcoded = HARDCODED_MANAGER_ALLOWLIST.map((e) => e.toLowerCase()).includes(email);
-        return `
-          <li class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
-            <span class="font-semibold text-slate-800 truncate">${escapeHtml(email)}</span>
-            ${isHardcoded
-              ? `<span class="text-[10px] font-bold text-slate-400 uppercase">Default</span>`
-              : isOwner
-                ? `<button type="button" data-remove-email="${escapeHtml(email)}" class="remove-mgr-btn text-rose-600 hover:text-rose-800 font-bold text-xs px-2 py-0.5">Remove</button>`
-                : ''
-            }
-          </li>
-        `;
-      }).join('');
-
-      ul.querySelectorAll('.remove-mgr-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const target = btn.dataset.removeEmail;
-          const updated = state.allowlist.filter((e) => e !== target);
-          await saveAllowlistToFirestore(updated);
-        });
-      });
-    }
-
-    async function saveAllowlistToFirestore(newList) {
-      if (!state.user) return;
-      try {
-        await setDoc(doc(db, 'appConfig', 'settings'), {
-          ownerUid: state.configOwnerUid || state.user.uid,
-          allowlistedManagers: newList,
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-        state.allowlist = newList;
-        renderAllowlistSettings();
-        showToast('Manager allowlist updated.', 'success');
-      } catch (err) {
-        console.error('Failed to update allowlist:', err);
-        showToast('Could not save allowlist. Check Firestore rules.', 'error');
-      }
-    }
-
-    document.getElementById('addManagerEmailBtn').addEventListener('click', async () => {
-      const input = document.getElementById('newManagerEmailInput');
-      const email = input.value.trim().toLowerCase();
-      if (!email || !email.includes('@')) {
-        showToast('Enter a valid Google email address.', 'warning');
-        return;
-      }
-      if (email === (state.user?.email || '').toLowerCase()) {
-        showToast('You cannot add your own RN email as a cosigning manager.', 'warning');
-        return;
-      }
-      if (state.allowlist.includes(email)) {
-        showToast('Email is already on the allowlist.', 'info');
-        return;
-      }
-      const updated = [...state.allowlist, email];
-      await saveAllowlistToFirestore(updated);
-      input.value = '';
     });
 
     // =========================================================================
