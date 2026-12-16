@@ -740,6 +740,12 @@
                 <button type="button" onclick="saveProtocolSettings()" class="tap flex-1 py-3 rounded-2xl font-extrabold text-xs text-white bg-indigo-600 shadow-md">Save Settings</button>
                 <button type="button" onclick="closeSettingsModal()" class="tap flex-1 py-3 rounded-2xl font-bold text-xs text-sub surface-subtle border">Close</button>
             </div>
+            <div class="surface-subtle border rounded-2xl p-3 space-y-2">
+                <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim">Install App (PWA)</span>
+                <button type="button" id="pwa-install-btn" onclick="installPWA()" class="tap w-full py-3 rounded-2xl font-extrabold text-xs text-white bg-teal-600 shadow-md flex items-center justify-center gap-2"><i class="ph-bold ph-download-simple"></i><span id="pwa-install-btn-label">Install ShiftFlow App</span></button>
+                <p id="pwa-install-status" class="text-[11px] font-bold text-sub">Tap Install to add ShiftFlow to your home screen.</p>
+                <p id="pwa-install-help" class="hidden text-[11px] font-semibold text-dim leading-relaxed"></p>
+            </div>
         </div>
     </div>
 
@@ -2455,6 +2461,63 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         }
 
         let settingsDraft = null;
+        let deferredPWAInstallPrompt = null;
+        let pwaInstalled = false;
+        window.addEventListener('beforeinstallprompt', function(e) { e.preventDefault(); deferredPWAInstallPrompt = e; updatePWAInstallUI(); });
+        window.addEventListener('appinstalled', function() { pwaInstalled = true; deferredPWAInstallPrompt = null; updatePWAInstallUI(); if (window.showToast) window.showToast('ShiftFlow installed'); });
+        function isPWAStandalone() { try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch (e) { return false; } }
+        function isIOSDevice() { try { return /iphone|ipad|ipod/i.test(window.navigator.userAgent || '') && !window.MSStream; } catch (e) { return false; } }
+        function updatePWAInstallUI() {
+            try {
+                const btn = document.getElementById('pwa-install-btn');
+                const label = document.getElementById('pwa-install-btn-label');
+                const status = document.getElementById('pwa-install-status');
+                const help = document.getElementById('pwa-install-help');
+                if (!btn || !label || !status || !help) return;
+                if (pwaInstalled || isPWAStandalone()) {
+                    label.textContent = 'Installed';
+                    status.textContent = 'ShiftFlow is installed and running as an app.';
+                    help.classList.add('hidden');
+                    help.textContent = '';
+                    btn.disabled = true;
+                    return;
+                }
+                btn.disabled = false;
+                if (deferredPWAInstallPrompt) {
+                    label.textContent = 'Install ShiftFlow App';
+                    status.textContent = 'Ready to install — tap Install to add to your home screen.';
+                    help.classList.add('hidden');
+                    help.textContent = '';
+                } else if (isIOSDevice()) {
+                    label.textContent = 'Add to Home Screen';
+                    status.textContent = 'iOS: tap Install, then use Share → Add to Home Screen.';
+                    help.textContent = 'In Safari, tap the Share button, then choose "Add to Home Screen", then tap Add. ShiftFlow will open full-screen like a native app.';
+                    help.classList.remove('hidden');
+                } else {
+                    label.textContent = 'Install ShiftFlow App';
+                    status.textContent = 'Tap Install, or use your browser menu → Install app / Add to Home Screen.';
+                    help.textContent = 'Chrome / Edge / Android: tap Install above, or open the browser menu and choose "Install app" or "Add to Home Screen". Desktop: look for the install icon in the address bar.';
+                    help.classList.remove('hidden');
+                }
+            } catch (e) {}
+        }
+        async function installPWA() {
+            try {
+                if (pwaInstalled || isPWAStandalone()) { if (window.showToast) window.showToast('Already installed'); return; }
+                if (deferredPWAInstallPrompt) {
+                    const promptEvent = deferredPWAInstallPrompt;
+                    deferredPWAInstallPrompt = null;
+                    promptEvent.prompt();
+                    const choice = await promptEvent.userChoice;
+                    if (choice && choice.outcome === 'accepted') { pwaInstalled = true; if (window.showToast) window.showToast('Installing ShiftFlow...'); }
+                    updatePWAInstallUI();
+                    return;
+                }
+                updatePWAInstallUI();
+                if (window.showToast) window.showToast(isIOSDevice() ? 'Use Share → Add to Home Screen' : 'Use browser menu to install');
+                haptic(10);
+            } catch (e) { updatePWAInstallUI(); }
+        }
         function isSettingsEditing() {
             const ae = document.activeElement;
             if (!ae || (ae.tagName !== 'INPUT' && ae.tagName !== 'TEXTAREA' && ae.tagName !== 'SELECT')) return false;
@@ -2466,6 +2529,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 settingsDraft = normalizeProtocolSettings(state.protocolSettings);
                 renderSettingsModal(true);
                 document.getElementById('settings-modal').classList.remove('hidden');
+                updatePWAInstallUI();
                 haptic(10);
             } catch (e) {}
         }
@@ -3541,6 +3605,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         window.addEventListener('DOMContentLoaded', () => {
             updateHudClock();
             renderAll();
+            updatePWAInstallUI();
             setInterval(checkTimersTick, 1000);
             setInterval(renderAll, 30000);
         });
