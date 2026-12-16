@@ -259,6 +259,10 @@
                         <i id="theme-icon" class="ph-bold ph-moon text-base"></i>
                     </button>
 
+                    <button onclick="openSettingsModal()" id="settings-btn" title="Electrolyte Protocol Settings" aria-label="Electrolyte Protocol Settings" class="tap w-9 h-9 rounded-xl surface-subtle border text-sub hover:text-main flex items-center justify-center">
+                        <i class="ph-bold ph-gear text-base"></i>
+                    </button>
+
                     <!-- Shift Reset -->
                     <button onclick="openResetModal()" title="Shift Change Reset" aria-label="Shift Change Reset" class="tap w-9 h-9 rounded-xl surface-subtle border text-sub hover:text-main flex items-center justify-center">
                         <i class="ph-bold ph-arrows-clockwise text-base"></i>
@@ -414,6 +418,14 @@
                     <button type="button" onclick="sendQuickPrompt('PCU BiPAP nursing assessment & red flags for escalation?')" class="tap shrink-0 text-[11px] font-bold px-3 py-1.5 rounded-full surface-card border text-sub hover:text-indigo-600">BiPAP Checks</button>
                 </div>
 
+                <div class="shrink-0 space-y-1 pt-1">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-dim">Recent Prompts</span>
+                        <span class="text-[10px] font-bold text-dim">Stored only on this device - De-identified only</span>
+                    </div>
+                    <div id="chat-history-row" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+                </div>
+
                 <!-- Chat Input Dock -->
                 <form onsubmit="handleSendAIMessage(event)" class="pb-2 pt-1 flex items-end gap-2 shrink-0">
                     <textarea id="ai-chat-input" rows="1" maxlength="800" placeholder="Ask a de-identified clinical question..."
@@ -453,6 +465,15 @@
                         <span>Check IV Compatibility</span>
                     </button>
                 </form>
+
+                <div id="compat-history-container" class="surface-card border rounded-2xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-extrabold uppercase tracking-widest text-dim">Recent Checks</span>
+                        <button type="button" onclick="clearCompatHistory()" class="tap text-[10px] font-extrabold px-2 py-1 rounded-lg surface-subtle border text-rose-500">Clear History</button>
+                    </div>
+                    <p class="text-[10px] font-bold text-dim">Stored only on this device - De-identified only</p>
+                    <div id="compat-history-list" class="space-y-1.5"></div>
+                </div>
 
                 <!-- 4-Box Compatibility Matrix -->
                 <div class="grid grid-cols-2 gap-2.5">
@@ -632,6 +653,97 @@
     </div>
 
     <!-- =========================================================
+         MODAL 3B: ELECTROLYTE PROTOCOL QUESTIONNAIRE
+         ========================================================= -->
+    <div id="protocol-modal" onclick="if(event.target===this)closeProtocolModal()" class="hidden fixed inset-0 z-[55] bg-slate-950/65 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-3">
+        <div class="animate-sheet surface-card border w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4 max-h-[88dvh] scroll-area" style="margin-bottom: var(--safe-bottom);">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-extrabold text-main flex items-center gap-2"><i class="ph-bold ph-flask-conical text-indigo-500"></i>Electrolyte Protocol</h3>
+                    <p class="text-[11px] text-sub font-medium mt-0.5">Tracking only - verify all doses, rates and recheck timing with MAR, pharmacy and provider orders. Zero PHI - level only, no MRN/name.</p>
+                </div>
+                <button type="button" onclick="closeProtocolModal()" class="tap w-8 h-8 rounded-full surface-subtle border text-sub flex items-center justify-center shrink-0"><i class="ph-bold ph-x text-sm"></i></button>
+            </div>
+            <div>
+                <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-2">Analyte</span>
+                <div id="protocol-analyte-list" class="grid grid-cols-4 gap-1.5"></div>
+            </div>
+            <div>
+                <label for="protocol-level-input" class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1.5">Level (e.g. 3.1)</label>
+                <input type="text" id="protocol-level-input" inputmode="decimal" maxlength="10" placeholder="3.1" class="w-full text-base font-semibold px-3.5 py-2.5 rounded-xl surface-subtle border text-main focus:border-indigo-500 outline-none">
+            </div>
+            <div>
+                <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-2">Example Preset (editable - VERIFY ORDERS)</span>
+                <div id="protocol-preset-list" class="space-y-1.5"></div>
+                <p id="protocol-preset-label" class="text-[10px] font-bold text-dim mt-1.5">Example: K &lt; 3.3 - Call MD + 3 doses + recheck 2h after last dose - VERIFY ORDERS</p>
+            </div>
+            <div>
+                <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-2">Doses Remaining</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="adjustProtocolDoses(-1)" class="tap w-11 h-11 rounded-xl surface-subtle border text-main font-extrabold text-lg">-</button>
+                    <span id="protocol-doses-display" class="flex-1 text-center font-mono-num text-xl font-extrabold text-main">3</span>
+                    <button type="button" onclick="adjustProtocolDoses(1)" class="tap w-11 h-11 rounded-xl surface-subtle border text-main font-extrabold text-lg">+</button>
+                </div>
+            </div>
+            <div>
+                <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-2">Dose Interval</span>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" id="protocol-doseinterval-30" onclick="setProtocolDoseInterval(30)" class="tap py-2.5 rounded-xl border text-xs font-extrabold surface-subtle text-sub">30m</button>
+                    <button type="button" id="protocol-doseinterval-60" onclick="setProtocolDoseInterval(60)" class="tap py-2.5 rounded-xl border text-xs font-extrabold bg-indigo-600 text-white border-indigo-600">60m</button>
+                    <button type="button" id="protocol-doseinterval-120" onclick="setProtocolDoseInterval(120)" class="tap py-2.5 rounded-xl border text-xs font-extrabold surface-subtle text-sub">120m</button>
+                </div>
+            </div>
+            <div>
+                <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-2">Recheck Delay (after last dose)</span>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" id="protocol-recheck-60" onclick="setProtocolRecheck(60)" class="tap py-2.5 rounded-xl border text-xs font-extrabold surface-subtle text-sub">60m</button>
+                    <button type="button" id="protocol-recheck-120" onclick="setProtocolRecheck(120)" class="tap py-2.5 rounded-xl border text-xs font-extrabold bg-indigo-600 text-white border-indigo-600">120m</button>
+                    <button type="button" id="protocol-recheck-240" onclick="setProtocolRecheck(240)" class="tap py-2.5 rounded-xl border text-xs font-extrabold surface-subtle text-sub">240m</button>
+                </div>
+            </div>
+            <button type="button" id="protocol-callmd-btn" onclick="toggleProtocolCallMD()" class="tap w-full py-3 rounded-2xl border text-xs font-extrabold bg-amber-500/15 text-amber-600 border-amber-500/40"><i class="ph-fill ph-phone-call mr-1"></i>Call MD Required: ON</button>
+            <div class="flex gap-2 pt-1">
+                <button type="button" onclick="closeProtocolModal()" class="tap flex-1 py-3.5 rounded-2xl font-bold text-sm text-sub surface-subtle border">Cancel</button>
+                <button type="button" onclick="saveProtocol()" class="tap flex-1 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-indigo-600 shadow-md">Save Protocol</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL 3C: ELECTROLYTE PROTOCOL SETTINGS
+         ========================================================= -->
+    <div id="settings-modal" onclick="if(event.target===this)closeSettingsModal()" class="hidden fixed inset-0 z-[56] bg-slate-950/65 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-3">
+        <div class="animate-sheet surface-card border w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4 max-h-[88dvh] scroll-area" style="margin-bottom: var(--safe-bottom);">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-extrabold text-main flex items-center gap-2"><i class="ph-bold ph-gear text-indigo-500"></i>Electrolyte Protocol Settings</h3>
+                    <p class="text-[11px] text-sub font-medium mt-0.5">User-configured reference only - verify all doses, rates and recheck timing with MAR, pharmacy and provider orders.</p>
+                </div>
+                <button type="button" onclick="closeSettingsModal()" class="tap w-8 h-8 rounded-full surface-subtle border text-sub flex items-center justify-center shrink-0"><i class="ph-bold ph-x text-sm"></i></button>
+            </div>
+            <div>
+                <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-2">Electrolyte Protocols</span>
+                <div id="settings-protocol-list" class="space-y-2"></div>
+            </div>
+            <div class="flex gap-1.5">
+                <input type="text" id="settings-custom-analyte" maxlength="10" placeholder="Custom analyte (e.g. Na)" class="flex-1 text-sm font-semibold px-3 py-2 rounded-xl surface-subtle border text-main focus:border-indigo-500 outline-none">
+                <button type="button" onclick="addCustomAnalyteSetting()" class="tap px-3 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-xs">Add Custom Analyte</button>
+            </div>
+            <div class="space-y-2">
+                <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim">Safety Checks</span>
+                <label class="flex items-center justify-between gap-2 surface-subtle border rounded-xl px-3 py-2.5 text-xs font-extrabold text-main"><span>Local flags</span><input type="checkbox" id="settings-local-toggle" class="w-5 h-5 accent-indigo-600"></label>
+                <label class="flex items-center justify-between gap-2 surface-subtle border rounded-xl px-3 py-2.5 text-xs font-extrabold text-main"><span>Silent AI check</span><input type="checkbox" id="settings-ai-toggle" class="w-5 h-5 accent-indigo-600"></label>
+                <p class="text-[10px] font-bold text-dim">User-configured reference only - verify all doses, rates and recheck timing with MAR, pharmacy and provider orders.</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" onclick="resetProtocolSettingsToDefaults()" class="tap flex-1 py-3 rounded-2xl font-bold text-xs text-sub surface-subtle border">Reset to Defaults</button>
+                <button type="button" onclick="saveProtocolSettings()" class="tap flex-1 py-3 rounded-2xl font-extrabold text-xs text-white bg-indigo-600 shadow-md">Save Settings</button>
+                <button type="button" onclick="closeSettingsModal()" class="tap flex-1 py-3 rounded-2xl font-bold text-xs text-sub surface-subtle border">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
          MODAL 4: FULL IV COMPATIBILITY REPORT
          ========================================================= -->
     <div id="compat-report-modal" onclick="if(event.target===this)closeCompatReportModal()" class="hidden fixed inset-0 z-[60] bg-slate-950/75 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-3">
@@ -699,6 +811,69 @@
         let unsubscribeUserDoc = null;
         let saveDebounceTimer = null;
         let isApplyingRemoteSnapshot = false;
+        let consultHistoryUid = null;
+        let consultHistory = { compat: [], chat: [] };
+        function escapeHistText(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+        function getConsultHistoryKey(uid) { return 'shiftflow_consult_history_v1_' + (uid || consultHistoryUid || ''); }
+        function loadConsultHistory() {
+            consultHistory = { compat: [], chat: [] };
+            try {
+                if (!consultHistoryUid) return;
+                const raw = localStorage.getItem(getConsultHistoryKey(consultHistoryUid));
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.compat)) consultHistory.compat = parsed.compat.filter(e => e && typeof e.drugs === 'string').slice(0, 10).map(e => ({ drugs: String(e.drugs).slice(0, 200), solutions: String(e.solutions || '').slice(0, 200), ts: typeof e.ts === 'number' ? e.ts : Date.now(), favorite: Boolean(e.favorite) }));
+                if (parsed && Array.isArray(parsed.chat)) consultHistory.chat = parsed.chat.filter(e => e && typeof e.text === 'string').slice(0, 8).map(e => ({ text: String(e.text).slice(0, 800), ts: typeof e.ts === 'number' ? e.ts : Date.now(), favorite: Boolean(e.favorite) }));
+            } catch (e) { consultHistory = { compat: [], chat: [] }; }
+        }
+        function saveConsultHistory() {
+            try { if (consultHistoryUid) localStorage.setItem(getConsultHistoryKey(consultHistoryUid), JSON.stringify(consultHistory)); } catch (e) {}
+        }
+        function sortCompatHistory() { consultHistory.compat.sort((a, b) => (b.favorite - a.favorite) || (b.ts - a.ts)); }
+        function sortChatHistory() { consultHistory.chat.sort((a, b) => (b.favorite - a.favorite) || (b.ts - a.ts)); }
+        function renderCompatHistory() {
+            const list = document.getElementById('compat-history-list');
+            if (!list) return;
+            sortCompatHistory();
+            if (!consultHistory.compat.length) { list.innerHTML = '<p class="text-[11px] font-semibold text-dim">No recent IV checks yet.</p>'; return; }
+            list.innerHTML = consultHistory.compat.map(e => {
+                const timeStr = new Date(e.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                return `<div class="flex items-center gap-2 surface-subtle border rounded-xl px-2.5 py-2"><button type="button" onclick="reuseCompatHistory(${e.ts})" class="tap flex-1 text-left min-w-0"><span class="block text-xs font-extrabold text-main truncate">${escapeHistText(e.drugs)}${e.solutions ? ' in ' + escapeHistText(e.solutions) : ''}</span><span class="block text-[10px] font-bold text-dim">${timeStr}</span></button><button type="button" onclick="toggleCompatFavorite(${e.ts})" aria-label="Favorite" class="tap shrink-0 text-base ${e.favorite ? 'text-amber-500' : 'text-dim'}"><i class="ph-${e.favorite ? 'fill' : 'bold'} ph-star"></i></button><button type="button" onclick="removeCompatHistory(${e.ts})" aria-label="Remove" class="tap shrink-0 text-dim hover:text-rose-500"><i class="ph-bold ph-x text-sm"></i></button></div>`;
+            }).join('');
+        }
+        function renderChatHistory() {
+            const row = document.getElementById('chat-history-row');
+            if (!row) return;
+            sortChatHistory();
+            if (!consultHistory.chat.length) { row.innerHTML = '<span class="text-[11px] font-semibold text-dim shrink-0">No recent prompts yet.</span>'; return; }
+            row.innerHTML = consultHistory.chat.map(e => `<span class="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-full surface-card border text-sub"><button type="button" onclick="reuseChatHistory(${e.ts})" class="tap truncate max-w-[180px]">${escapeHistText(e.text)}</button><button type="button" onclick="toggleChatFavorite(${e.ts})" aria-label="Favorite" class="tap ${e.favorite ? 'text-amber-500' : 'text-dim'}"><i class="ph-${e.favorite ? 'fill' : 'bold'} ph-star text-xs"></i></button></span>`).join('');
+        }
+        function addCompatHistoryEntry(drugs, solutions) {
+            try {
+                if (!drugs || !String(drugs).trim()) return;
+                consultHistory.compat = consultHistory.compat.filter(e => !(e.drugs === drugs && e.solutions === (solutions || '')));
+                consultHistory.compat.unshift({ drugs: String(drugs).slice(0, 200), solutions: String(solutions || '').slice(0, 200), ts: Date.now(), favorite: false });
+                sortCompatHistory();
+                while (consultHistory.compat.length > 10) { const idx = [...consultHistory.compat].map((e, i) => ({ e, i })).reverse().find(x => !x.e.favorite); consultHistory.compat.splice(idx ? idx.i : consultHistory.compat.length - 1, 1); }
+                saveConsultHistory(); renderCompatHistory();
+            } catch (e) {}
+        }
+        function addChatHistoryEntry(text) {
+            try {
+                if (!text || !String(text).trim()) return;
+                consultHistory.chat = consultHistory.chat.filter(e => e.text !== text);
+                consultHistory.chat.unshift({ text: String(text).slice(0, 800), ts: Date.now(), favorite: false });
+                sortChatHistory();
+                while (consultHistory.chat.length > 8) { const idx = [...consultHistory.chat].map((e, i) => ({ e, i })).reverse().find(x => !x.e.favorite); consultHistory.chat.splice(idx ? idx.i : consultHistory.chat.length - 1, 1); }
+                saveConsultHistory(); renderChatHistory();
+            } catch (e) {}
+        }
+        window.toggleCompatFavorite = function(ts) { const e = consultHistory.compat.find(x => x.ts === ts); if (!e) return; if (!e.favorite) { const favCount = consultHistory.compat.filter(x => x.favorite).length + consultHistory.chat.filter(x => x.favorite).length; if (favCount >= 10) { if (window.showToast) window.showToast('Favorites limit reached'); return; } } e.favorite = !e.favorite; saveConsultHistory(); renderCompatHistory(); if (window.haptic) window.haptic(8); };
+        window.removeCompatHistory = function(ts) { consultHistory.compat = consultHistory.compat.filter(x => x.ts !== ts); saveConsultHistory(); renderCompatHistory(); };
+        window.clearCompatHistory = function() { consultHistory.compat = []; saveConsultHistory(); renderCompatHistory(); };
+        window.toggleChatFavorite = function(ts) { const e = consultHistory.chat.find(x => x.ts === ts); if (!e) return; if (!e.favorite) { const favCount = consultHistory.compat.filter(x => x.favorite).length + consultHistory.chat.filter(x => x.favorite).length; if (favCount >= 10) { if (window.showToast) window.showToast('Favorites limit reached'); return; } } e.favorite = !e.favorite; saveConsultHistory(); renderChatHistory(); if (window.haptic) window.haptic(8); };
+        window.reuseCompatHistory = function(ts) { const e = consultHistory.compat.find(x => x.ts === ts); if (!e) return; const d = document.getElementById('compat-drugs-input'); const s = document.getElementById('compat-solutions-input'); if (d) d.value = e.drugs; if (s) s.value = e.solutions || ''; handleCheckCompatibility(new Event('submit')); };
+        window.reuseChatHistory = function(ts) { const e = consultHistory.chat.find(x => x.ts === ts); if (!e) return; sendQuickPrompt(e.text); };
 
         const COMPAT_SYSTEM_PROMPT = `You are an IV drug compatibility reference for RNs (Trissel's / Lexicomp / King Guide standards).
 Analyze compatibility for the requested IV drug(s) and solution(s).
@@ -757,6 +932,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                         email: user.email || '',
                         shiftMode: window.state.shiftMode,
                         rooms: window.state.rooms,
+                        protocolSettings: window.state.protocolSettings,
                         updatedAt: Date.now()
                     }, { merge: true });
                     setSyncBadge('synced');
@@ -836,6 +1012,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                             email: user.email || '',
                             shiftMode: window.state.shiftMode,
                             rooms: window.state.rooms,
+                            protocolSettings: window.state.protocolSettings,
                             updatedAt: Date.now()
                         }).catch(() => {});
                     }
@@ -859,6 +1036,11 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 gate.classList.add('hidden');
                 if (aiStatusEl) aiStatusEl.textContent = (user.email || 'Signed in') + ' • Zero PHI';
                 subscribeToUserSingleFile(user);
+                consultHistoryUid = user.uid;
+                window.__consultHistoryUid = user.uid;
+                loadConsultHistory();
+                renderCompatHistory();
+                renderChatHistory();
                 fetchOpenRouterCredentials().catch(() => {
                     if (aiStatusEl) aiStatusEl.textContent = 'AI config unavailable';
                 });
@@ -869,6 +1051,13 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 }
                 openRouterCreds = { api: '', slug: '' };
                 aiChatHistory = [];
+                try { if (consultHistoryUid) localStorage.removeItem(getConsultHistoryKey(consultHistoryUid)); } catch (e) {}
+                consultHistoryUid = null;
+                window.__consultHistoryUid = null;
+                consultHistory = { compat: [], chat: [] };
+                renderCompatHistory();
+                renderChatHistory();
+                try { if (window.state && typeof window.getDefaultProtocolSettings === 'function') window.state.protocolSettings = window.getDefaultProtocolSettings(); } catch (e) {}
                 if (window.clearLocalMemoryState) window.clearLocalMemoryState();
                 if (badge) badge.classList.add('hidden');
                 loadingEl.classList.add('hidden');
@@ -1131,6 +1320,9 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             throw new Error(lastError);
         }
 
+        window.callOpenRouter = callOpenRouter;
+        window.__hasOpenRouterCreds = function() { return Boolean(openRouterCreds.api && openRouterCreds.slug); };
+
         window.handleCheckCompatibility = async function(e) {
             e.preventDefault();
             if (isCompatChecking) return;
@@ -1171,6 +1363,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 renderCompatCard('compat-box-piggyback', 'Piggyback (IVPB)', parsed.piggyback);
                 renderCompatCard('compat-box-syringe', 'Syringe / Mix', parsed.syringe);
                 renderCompatCard('compat-box-solution', 'Carrier Solution', parsed.solution);
+                addCompatHistoryEntry(drugs, solutions);
 
                 lastCompatReport = {
                     title: `${drugs}${solutions ? ' in ' + solutions : ''}`,
@@ -1318,6 +1511,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 if (typingEl) typingEl.remove();
 
                 aiChatHistory.push({ role: 'assistant', content: reply });
+                addChatHistoryEntry(userText);
                 appendChatBubble('assistant', `
                     <div>${formatClinicalMarkdown(reply)}</div>
                     <div class="mt-2.5 pt-2 border-t border-[var(--border-subtle)] text-[10px] font-bold text-dim flex items-center gap-1">
@@ -1401,7 +1595,8 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
 
         window.state = {
             shiftMode: 'day',
-            rooms: []
+            rooms: [],
+            protocolSettings: getDefaultProtocolSettings()
         };
         let state = window.state;
         let activeTab = 'board';
@@ -1421,6 +1616,134 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             };
         }
 
+        function normalizeCustomTasks(list) {
+            if (!Array.isArray(list)) return [];
+            const now = Date.now();
+            return list.slice(0, 8).map((t, i) => {
+                const interval = Math.min(720, Math.max(15, parseInt(t && t.intervalMinutes, 10) || 60));
+                return {
+                    id: String((t && t.id) || ('ct-' + now + '-' + i)),
+                    label: String((t && t.label) || 'Task').slice(0, 40),
+                    intervalMinutes: interval,
+                    nextDue: typeof (t && t.nextDue) === 'number' ? t.nextDue : now + interval * 60000,
+                    lastDone: typeof (t && t.lastDone) === 'number' ? t.lastDone : null,
+                    createdAt: typeof (t && t.createdAt) === 'number' ? t.createdAt : now
+                };
+            }).filter(t => t.label);
+        }
+
+        const ELECTROLYTE_PRESETS = {
+            k: { analyte: 'K', label: 'Example: K < 3.3 - Call MD + 3 doses + recheck 2h after last dose - VERIFY ORDERS', dosesRemaining: 3, dosesTotal: 3, doseIntervalMinutes: 60, recheckDelayMinutes: 120, callMDRequired: true },
+            mg: { analyte: 'Mg', label: 'Example: Mg < 1.7 - Call MD + 2 doses + recheck 2h after last dose - VERIFY ORDERS', dosesRemaining: 2, dosesTotal: 2, doseIntervalMinutes: 60, recheckDelayMinutes: 120, callMDRequired: true },
+            phos: { analyte: 'Phos', label: 'Example: Phos < 2.0 - Call MD + 2 doses + recheck 4h after last dose - VERIFY ORDERS', dosesRemaining: 2, dosesTotal: 2, doseIntervalMinutes: 60, recheckDelayMinutes: 240, callMDRequired: true },
+            ca: { analyte: 'Ca', label: 'Example: Ca low - Call MD + 1 dose + recheck 4h after last dose - VERIFY ORDERS', dosesRemaining: 1, dosesTotal: 1, doseIntervalMinutes: 60, recheckDelayMinutes: 240, callMDRequired: true }
+        };
+
+        function getDefaultProtocolSettings() {
+            try {
+                return {
+                    localFlagsEnabled: true,
+                    aiCheckEnabled: true,
+                    analytes: [
+                        { analyte: 'K', label: 'Example: K < 3.3 - Call MD + 3 doses + recheck 2h after last dose - VERIFY ORDERS', direction: '<', threshold: 3.3, dosesTotal: 3, doseIntervalMinutes: 60, recheckDelayMinutes: 120, callMDRequired: true, enabled: true },
+                        { analyte: 'Mg', label: 'Example: Mg < 1.7 - Call MD + 2 doses + recheck 2h after last dose - VERIFY ORDERS', direction: '<', threshold: 1.7, dosesTotal: 2, doseIntervalMinutes: 60, recheckDelayMinutes: 120, callMDRequired: true, enabled: true },
+                        { analyte: 'Phos', label: 'Example: Phos < 2.0 - Call MD + 2 doses + recheck 4h after last dose - VERIFY ORDERS', direction: '<', threshold: 2.0, dosesTotal: 2, doseIntervalMinutes: 60, recheckDelayMinutes: 240, callMDRequired: true, enabled: true },
+                        { analyte: 'Ca', label: 'Example: Ca low - Call MD + 1 dose + recheck 4h after last dose - VERIFY ORDERS', direction: '<', threshold: 8.5, dosesTotal: 1, doseIntervalMinutes: 60, recheckDelayMinutes: 240, callMDRequired: true, enabled: true }
+                    ]
+                };
+            } catch (e) { return { localFlagsEnabled: true, aiCheckEnabled: true, analytes: [] }; }
+        }
+
+        function normalizeProtocolSettings(raw) {
+            try {
+                const defaults = getDefaultProtocolSettings();
+                if (!raw || typeof raw !== 'object') return defaults;
+                let list = [];
+                if (Array.isArray(raw.analytes)) list = raw.analytes;
+                else if (Array.isArray(raw)) list = raw;
+                else {
+                    const keys = Object.keys(raw).filter(k => k !== 'localFlagsEnabled' && k !== 'aiCheckEnabled');
+                    if (keys.length) list = keys.map(k => { const v = raw[k]; return (v && typeof v === 'object') ? { analyte: k, ...v } : null; }).filter(Boolean);
+                }
+                if (!list.length) list = defaults.analytes;
+                const analytes = list.slice(0, 12).map((s, i) => {
+                    if (!s || typeof s !== 'object') return null;
+                    const analyte = String(s.analyte || s.key || '').trim().slice(0, 10);
+                    if (!analyte) return null;
+                    const thrNum = Number(s.threshold);
+                    const threshold = Number.isFinite(thrNum) ? thrNum : 0;
+                    const dosesTotal = Math.min(4, Math.max(0, parseInt(s.dosesTotal, 10) || 0));
+                    const doseIntervalMinutes = Math.min(720, Math.max(15, parseInt(s.doseIntervalMinutes, 10) || 60));
+                    const recheckDelayMinutes = Math.min(720, Math.max(30, parseInt(s.recheckDelayMinutes, 10) || 120));
+                    const directionRaw = String(s.direction || '<').trim();
+                    const direction = ['<', '>', '<=', '>='].includes(directionRaw) ? directionRaw : '<';
+                    return { analyte, label: String(s.label || '').slice(0, 120), direction, threshold, dosesTotal, doseIntervalMinutes, recheckDelayMinutes, callMDRequired: Boolean(s.callMDRequired), enabled: s.enabled !== false };
+                }).filter(Boolean);
+                if (!analytes.length) return defaults;
+                return { localFlagsEnabled: raw.localFlagsEnabled !== false, aiCheckEnabled: raw.aiCheckEnabled !== false, analytes };
+            } catch (e) { try { return getDefaultProtocolSettings(); } catch (_) { return { localFlagsEnabled: true, aiCheckEnabled: true, analytes: [] }; } }
+        }
+
+        function getProtocolSetting(analyte) {
+            try {
+                const settings = (typeof state !== 'undefined' && state && state.protocolSettings) ? normalizeProtocolSettings(state.protocolSettings) : getDefaultProtocolSettings();
+                return settings.analytes.find(s => s.analyte === analyte) || null;
+            } catch (e) { return null; }
+        }
+
+        function formatRecheckShort(mins) {
+            try {
+                const m = Number(mins) || 0;
+                if (m >= 60 && m % 60 === 0) return (m / 60) + 'h';
+                return m + 'm';
+            } catch (e) { return String(mins) + 'm'; }
+        }
+
+        function getPresetLabelForSetting(s) {
+            try {
+                if (!s) return 'Custom - edit doses / recheck below';
+                const callPart = s.callMDRequired ? 'Call MD + ' : '';
+                const doseWord = Number(s.dosesTotal) === 1 ? 'dose' : 'doses';
+                return 'Example: ' + s.analyte + ' ' + s.direction + ' ' + s.threshold + ' - ' + callPart + s.dosesTotal + ' ' + doseWord + ' + recheck ' + formatRecheckShort(s.recheckDelayMinutes) + ' after last dose - VERIFY ORDERS';
+            } catch (e) { return 'Custom - edit doses / recheck below'; }
+        }
+
+        function normalizeProtocols(list) {
+            try {
+                if (!Array.isArray(list)) return [];
+                const now = Date.now();
+                return list.slice(0, 3).map((p, i) => {
+                    if (!p || typeof p !== 'object') return null;
+                    const analyte = String(p.analyte || 'Other').trim().slice(0, 10) || 'Other';
+                    const dosesRemaining = Math.min(4, Math.max(0, parseInt(p.dosesRemaining, 10) || 0));
+                    const dosesTotal = Math.min(4, Math.max(dosesRemaining, parseInt(p.dosesTotal, 10) || dosesRemaining || 1));
+                    const doseIntervalMinutes = Math.min(720, Math.max(15, parseInt(p.doseIntervalMinutes, 10) || 60));
+                    const recheckDelayMinutes = Math.min(720, Math.max(15, parseInt(p.recheckDelayMinutes, 10) || 120));
+                    const statusRaw = ['doses-pending', 'awaiting-recheck', 'complete'].includes(p.status) ? p.status : (dosesRemaining > 0 ? 'doses-pending' : 'awaiting-recheck');
+                    return {
+                        id: String(p.id || ('proto-' + now + '-' + i)),
+                        analyte,
+                        level: String(p.level != null ? p.level : '').slice(0, 10),
+                        dosesTotal,
+                        dosesRemaining,
+                        doseIntervalMinutes,
+                        recheckDelayMinutes,
+                        callMDRequired: Boolean(p.callMDRequired),
+                        callMDDone: Boolean(p.callMDDone),
+                        status: statusRaw,
+                        nextDue: typeof p.nextDue === 'number' ? p.nextDue : null,
+                        lastDoseAt: typeof p.lastDoseAt === 'number' ? p.lastDoseAt : null,
+                        createdAt: typeof p.createdAt === 'number' ? p.createdAt : now,
+                        alerted: Boolean(p.alerted),
+                        flagReason: (typeof p.flagReason === 'string' && p.flagReason.trim()) ? String(p.flagReason).slice(0, 300) : null,
+                        flagAcknowledged: Boolean(p.flagAcknowledged),
+                        flagAt: typeof p.flagAt === 'number' ? p.flagAt : null,
+                        flagSource: p.flagSource === 'ai' ? 'ai' : ((typeof p.flagReason === 'string' && p.flagReason.trim()) ? 'local' : null)
+                    };
+                }).filter(p => p && p.analyte);
+            } catch (e) { return []; }
+        }
+
         function normalizeRoom(r) {
             return {
                 id: r.id || ('room-' + Date.now() + Math.random()),
@@ -1430,17 +1753,38 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 timerEnd: typeof r.timerEnd === 'number' ? r.timerEnd : null,
                 timerLabel: typeof r.timerLabel === 'string' ? r.timerLabel : '',
                 timerAlerted: Boolean(r.timerAlerted),
-                tasks: { ...createDefaultTasks(), ...(r.tasks || {}) }
+                tasks: { ...createDefaultTasks(), ...(r.tasks || {}) },
+                customTasks: normalizeCustomTasks(r.customTasks),
+                protocols: normalizeProtocols(r.protocols)
             };
+        }
+
+        function isSheetEditing() {
+            const ae = document.activeElement;
+            if (!ae || (ae.tagName !== 'INPUT' && ae.tagName !== 'TEXTAREA' && ae.tagName !== 'SELECT')) return false;
+            const sheetBody = document.getElementById('sheet-body');
+            const sheetModal = document.getElementById('room-sheet-modal');
+            const protocolModal = document.getElementById('protocol-modal');
+            const settingsModal = document.getElementById('settings-modal');
+            return Boolean((sheetBody && sheetBody.contains(ae)) || (sheetModal && sheetModal.contains(ae)) || (protocolModal && protocolModal.contains(ae)) || (settingsModal && settingsModal.contains(ae)));
+        }
+
+        function isProtocolEditing() {
+            const ae = document.activeElement;
+            if (!ae || (ae.tagName !== 'INPUT' && ae.tagName !== 'TEXTAREA' && ae.tagName !== 'SELECT')) return false;
+            const protocolModal = document.getElementById('protocol-modal');
+            const settingsModal = document.getElementById('settings-modal');
+            return Boolean((protocolModal && protocolModal.contains(ae)) || (settingsModal && settingsModal.contains(ae)));
         }
 
         window.applyRemoteState = function(data) {
             state.shiftMode = data?.shiftMode === 'night' ? 'night' : 'day';
             state.rooms = Array.isArray(data?.rooms) ? data.rooms.map(normalizeRoom) : [];
+            state.protocolSettings = normalizeProtocolSettings(data?.protocolSettings);
             renderAll();
             if (activeSheetRoomId) {
                 const stillExists = state.rooms.some(r => r.id === activeSheetRoomId);
-                if (stillExists) renderRoomSheet(activeSheetRoomId);
+                if (stillExists) { if (!isSheetEditing()) renderRoomSheet(activeSheetRoomId); }
                 else closeRoomSheet();
             }
         };
@@ -1456,7 +1800,8 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                     timerEnd: null,
                     timerLabel: '',
                     timerAlerted: false,
-                    tasks: { v1: true, a1: true, v2: true, a2: false, v3: false, a3: false, edu: true, carePlan: false, handoff: false, teleStrip: true }
+                    tasks: { v1: true, a1: true, v2: true, a2: false, v3: false, a3: false, edu: true, carePlan: false, handoff: false, teleStrip: true },
+                    protocols: []
                 },
                 {
                     id: 'room-demo-2',
@@ -1466,15 +1811,24 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                     timerEnd: null,
                     timerLabel: '',
                     timerAlerted: false,
-                    tasks: { v1: true, a1: true, v2: false, a2: false, v3: false, a3: false, edu: false, carePlan: true, handoff: false, teleStrip: true }
+                    tasks: { v1: true, a1: true, v2: false, a2: false, v3: false, a3: false, edu: false, carePlan: true, handoff: false, teleStrip: true },
+                    protocols: []
                 }
             ];
             renderAll();
         };
 
         window.clearLocalMemoryState = function() {
+            try {
+                const uid = window.__consultHistoryUid || '';
+                if (uid) localStorage.removeItem('shiftflow_consult_history_v1_' + uid);
+                const keys = [];
+                for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('shiftflow_consult_history_v1') === 0) keys.push(k); }
+                keys.forEach(k => localStorage.removeItem(k));
+            } catch (e) {}
             state.shiftMode = 'day';
             state.rooms = [];
+            state.protocolSettings = getDefaultProtocolSettings();
             renderAll();
         };
 
@@ -1716,22 +2070,42 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             let stateChanged = false;
 
             state.rooms.forEach(room => {
-                if (!room.timerEnd) return;
-                const remaining = room.timerEnd - now;
-                const textStr = formatCountdown(remaining);
-
-                document.querySelectorAll(`[data-timer-text="${room.id}"]`).forEach(el => {
-                    if (el.textContent !== textStr) el.textContent = textStr;
-                });
-
-                if (remaining <= 0 && !room.timerAlerted) {
-                    room.timerAlerted = true;
-                    needsFullRender = true;
-                    stateChanged = true;
-                    haptic([40, 60, 40, 60, 40]);
-                    playTimerChime();
-                    showToast(`Timer Due: Room ${room.number} (${room.timerLabel || 'Check'})`);
+                if (room.timerEnd) {
+                    const remaining = room.timerEnd - now;
+                    const textStr = formatCountdown(remaining);
+                    document.querySelectorAll(`[data-timer-text="${room.id}"]`).forEach(el => {
+                        if (el.textContent !== textStr) el.textContent = textStr;
+                    });
+                    if (remaining <= 0 && !room.timerAlerted) {
+                        room.timerAlerted = true;
+                        needsFullRender = true;
+                        stateChanged = true;
+                        haptic([40, 60, 40, 60, 40]);
+                        playTimerChime();
+                        showToast(`Timer Due: Room ${room.number} (${room.timerLabel || 'Check'})`);
+                    }
                 }
+                if (Array.isArray(room.protocols)) room.protocols.forEach(p => {
+                    if (!p.nextDue || p.status === 'complete') return;
+                    const rem = p.nextDue - now;
+                    const txt = formatCountdown(rem);
+                    document.querySelectorAll(`[data-protocol-text="${room.id}:${p.id}"]`).forEach(el => {
+                        if (el.textContent !== txt) el.textContent = txt;
+                    });
+                    if (rem <= 0 && !p.alerted) {
+                        p.alerted = true;
+                        needsFullRender = true;
+                        stateChanged = true;
+                        if (p.status === 'awaiting-recheck') {
+                            haptic([40, 60, 40, 60, 40]);
+                            playTimerChime();
+                            showToast(`Recheck Due: Room ${room.number} ${p.analyte}+ ${p.recheckDelayMinutes >= 60 ? (p.recheckDelayMinutes / 60) + 'h' : p.recheckDelayMinutes + 'm'} post-dose`);
+                        } else {
+                            haptic(20);
+                            showToast(`Dose Due: Room ${room.number} ${p.analyte}+`);
+                        }
+                    }
+                });
             });
 
             if (stateChanged) saveState(true);
@@ -1765,6 +2139,8 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             let count = 0;
             const now = Date.now();
             if (room.timerEnd && room.timerEnd <= now) count++;
+            if (Array.isArray(room.customTasks)) room.customTasks.forEach(t => { if (t.nextDue < now) count++; });
+            if (Array.isArray(room.protocols)) room.protocols.forEach(p => { if (p.status !== 'complete' && p.nextDue && p.nextDue < now) count++; });
 
             const active = getActiveBlockIndex();
             [1, 2, 3].forEach(b => {
@@ -1777,6 +2153,435 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             });
             return count;
         }
+
+        let customTaskIntervalMinutes = 60;
+        const CUSTOM_TASK_TEMPLATES = {
+            postop: [{ label: 'Pain Recheck', intervalMinutes: 30 }, { label: 'Post-Transfusion VS', intervalMinutes: 60 }, { label: 'Incision Check', intervalMinutes: 120 }],
+            drip: [{ label: 'Drip Site Check', intervalMinutes: 60 }, { label: 'Titration Check', intervalMinutes: 60 }, { label: 'Pump Verify', intervalMinutes: 120 }],
+            bipap: [{ label: 'BiPAP Mask Check', intervalMinutes: 60 }, { label: 'Skin Check', intervalMinutes: 120 }, { label: 'ABG Recheck', intervalMinutes: 120 }],
+            neuro: [{ label: 'Neuro Checks', intervalMinutes: 60 }, { label: 'I&O Hourly', intervalMinutes: 60 }, { label: 'Turn', intervalMinutes: 120 }]
+        };
+        function addCustomTask(roomId, label, intervalMinutes) {
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room) return false;
+            const cleanLabel = String(label || '').trim().slice(0, 40);
+            if (!cleanLabel) { showToast('Enter task label'); return false; }
+            if (!Array.isArray(room.customTasks)) room.customTasks = [];
+            if (room.customTasks.length >= 8) { showToast('Max 8 recurring tasks per room'); return false; }
+            const interval = Math.min(720, Math.max(15, parseInt(intervalMinutes, 10) || 60));
+            const now = Date.now();
+            room.customTasks.push({ id: 'ct-' + now + '-' + Math.random().toString(36).slice(2, 7), label: cleanLabel, intervalMinutes: interval, nextDue: now + interval * 60000, lastDone: null, createdAt: now });
+            saveState(); renderAll(); if (activeSheetRoomId === roomId) renderRoomSheet(roomId); haptic(10); return true;
+        }
+        function addCustomTaskPreset(roomId, mins) {
+            const input = document.getElementById('custom-task-label');
+            const label = input ? input.value : '';
+            if (addCustomTask(roomId, label, mins)) showToast('Recurring task added');
+        }
+        function addCustomTaskFromForm(roomId) {
+            const input = document.getElementById('custom-task-label');
+            const label = input ? input.value : '';
+            if (addCustomTask(roomId, label, customTaskIntervalMinutes)) showToast('Recurring task added');
+        }
+        function setCustomTaskInterval(roomId, mins) { customTaskIntervalMinutes = mins; const input = document.getElementById('custom-task-label'); const label = input ? input.value : ''; if (label.trim()) { addCustomTaskPreset(roomId, mins); } else { showToast('Enter task label first'); } }
+        function applyCustomTaskTemplate(roomId, key) {
+            const tpl = CUSTOM_TASK_TEMPLATES[key] || [];
+            let added = 0;
+            tpl.forEach(t => { if (addCustomTask(roomId, t.label, t.intervalMinutes)) added++; });
+            if (added) showToast(added + ' template tasks added');
+        }
+        function markCustomTaskDone(roomId, taskId) {
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room || !Array.isArray(room.customTasks)) return;
+            const task = room.customTasks.find(t => t.id === taskId);
+            if (!task) return;
+            const now = Date.now();
+            task.lastDone = now;
+            task.nextDue = now + task.intervalMinutes * 60000;
+            saveState(); renderAll(); if (activeSheetRoomId === roomId) renderRoomSheet(roomId); haptic(10); showToast('Marked done: ' + task.label);
+        }
+        function snoozeCustomTask(roomId, taskId) {
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room || !Array.isArray(room.customTasks)) return;
+            const task = room.customTasks.find(t => t.id === taskId);
+            if (!task) return;
+            task.nextDue = Date.now() + 15 * 60000;
+            saveState(); renderAll(); if (activeSheetRoomId === roomId) renderRoomSheet(roomId); haptic(8); showToast('Snoozed 15m: ' + task.label);
+        }
+        function deleteCustomTask(roomId, taskId) {
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room || !Array.isArray(room.customTasks)) return;
+            room.customTasks = room.customTasks.filter(t => t.id !== taskId);
+            saveState(); renderAll(); if (activeSheetRoomId === roomId) renderRoomSheet(roomId); haptic(8);
+        }
+
+        let protocolModalRoomId = null;
+        let protocolForm = { analyte: 'K', dosesRemaining: 3, dosesTotal: 3, doseIntervalMinutes: 60, recheckDelayMinutes: 120, callMDRequired: true };
+        let editingProtocolId = null;
+        function renderProtocolModalForm() {
+            try {
+                const settings = normalizeProtocolSettings(state.protocolSettings);
+                const enabled = settings.analytes.filter(s => s.enabled);
+                let displayList = enabled.length ? [...enabled] : [...settings.analytes];
+                if (protocolForm.analyte && !displayList.some(s => s.analyte === protocolForm.analyte)) {
+                    const found = settings.analytes.find(s => s.analyte === protocolForm.analyte);
+                    if (found) displayList.push(found);
+                    else displayList.push({ analyte: protocolForm.analyte, label: '', direction: '<', threshold: 0, dosesTotal: protocolForm.dosesTotal, doseIntervalMinutes: protocolForm.doseIntervalMinutes, recheckDelayMinutes: protocolForm.recheckDelayMinutes, callMDRequired: protocolForm.callMDRequired, enabled: true });
+                }
+                const analyteContainer = document.getElementById('protocol-analyte-list');
+                if (analyteContainer) {
+                    analyteContainer.innerHTML = displayList.map(s => `<button type="button" id="protocol-analyte-${escapeHTML(s.analyte)}" onclick="setProtocolAnalyte('${escapeHTML(s.analyte)}')" class="tap py-3 rounded-2xl border text-sm font-extrabold ${protocolForm.analyte === s.analyte ? 'bg-indigo-600 text-white border-indigo-600' : 'surface-subtle text-sub'}">${escapeHTML(s.analyte)}</button>`).join('');
+                } else {
+                    ['K', 'Mg', 'Phos', 'Ca'].forEach(a => { const b = document.getElementById('protocol-analyte-' + a); if (b) b.className = 'tap py-3 rounded-2xl border text-sm font-extrabold ' + (protocolForm.analyte === a ? 'bg-indigo-600 text-white border-indigo-600' : 'surface-subtle text-sub'); });
+                }
+                const presetContainer = document.getElementById('protocol-preset-list');
+                if (presetContainer) {
+                    presetContainer.innerHTML = displayList.map(s => `<button type="button" onclick="applyElectrolytePreset('${escapeHTML(s.analyte)}')" class="tap w-full text-left px-3 py-2 rounded-xl surface-subtle border text-[11px] font-bold text-sub">${escapeHTML(getPresetLabelForSetting(s))}</button>`).join('');
+                }
+                const dosesEl = document.getElementById('protocol-doses-display'); if (dosesEl) dosesEl.textContent = String(protocolForm.dosesRemaining);
+                [60, 120, 240].forEach(m => { const b = document.getElementById('protocol-recheck-' + m); if (b) b.className = 'tap py-2.5 rounded-xl border text-xs font-extrabold ' + (protocolForm.recheckDelayMinutes === m ? 'bg-indigo-600 text-white border-indigo-600' : 'surface-subtle text-sub'); });
+                [30, 60, 120].forEach(m => { const b = document.getElementById('protocol-doseinterval-' + m); if (b) b.className = 'tap py-2.5 rounded-xl border text-xs font-extrabold ' + (protocolForm.doseIntervalMinutes === m ? 'bg-indigo-600 text-white border-indigo-600' : 'surface-subtle text-sub'); });
+                const mdBtn = document.getElementById('protocol-callmd-btn'); if (mdBtn) { mdBtn.className = 'tap w-full py-3 rounded-2xl border text-xs font-extrabold ' + (protocolForm.callMDRequired ? 'bg-amber-500/15 text-amber-600 border-amber-500/40' : 'surface-subtle text-sub'); mdBtn.innerHTML = protocolForm.callMDRequired ? '<i class="ph-fill ph-phone-call mr-1"></i>Call MD Required: ON' : '<i class="ph-bold ph-phone mr-1"></i>Call MD Required: OFF'; }
+                const presetLabel = document.getElementById('protocol-preset-label'); if (presetLabel) { const s = settings.analytes.find(x => x.analyte === protocolForm.analyte); presetLabel.textContent = s ? getPresetLabelForSetting(s) : 'Custom - edit doses / recheck below'; }
+            } catch (e) {}
+        }
+        function openProtocolModal(roomId) {
+            protocolModalRoomId = roomId;
+            editingProtocolId = null;
+            try {
+                const settings = normalizeProtocolSettings(state.protocolSettings);
+                const first = settings.analytes.find(s => s.enabled) || settings.analytes[0];
+                if (first) protocolForm = { analyte: first.analyte, dosesRemaining: first.dosesTotal, dosesTotal: first.dosesTotal, doseIntervalMinutes: first.doseIntervalMinutes, recheckDelayMinutes: first.recheckDelayMinutes, callMDRequired: Boolean(first.callMDRequired) };
+                else protocolForm = { analyte: 'K', dosesRemaining: 3, dosesTotal: 3, doseIntervalMinutes: 60, recheckDelayMinutes: 120, callMDRequired: true };
+            } catch (e) { protocolForm = { analyte: 'K', dosesRemaining: 3, dosesTotal: 3, doseIntervalMinutes: 60, recheckDelayMinutes: 120, callMDRequired: true }; }
+            const lvl = document.getElementById('protocol-level-input'); if (lvl) lvl.value = '';
+            renderProtocolModalForm();
+            document.getElementById('protocol-modal').classList.remove('hidden');
+            haptic(10);
+            setTimeout(() => { const el = document.getElementById('protocol-level-input'); if (el) el.focus(); }, 80);
+        }
+        function closeProtocolModal() {
+            document.getElementById('protocol-modal').classList.add('hidden');
+            protocolModalRoomId = null;
+            editingProtocolId = null;
+        }
+        function setProtocolAnalyte(a) { try { protocolForm.analyte = a; const s = getProtocolSetting(a); if (s) { protocolForm.dosesRemaining = s.dosesTotal; protocolForm.dosesTotal = s.dosesTotal; protocolForm.doseIntervalMinutes = s.doseIntervalMinutes; protocolForm.recheckDelayMinutes = s.recheckDelayMinutes; protocolForm.callMDRequired = Boolean(s.callMDRequired); } } catch (e) { protocolForm.analyte = a; } renderProtocolModalForm(); haptic(8); }
+        function applyElectrolytePreset(key) { try { const settings = normalizeProtocolSettings(state.protocolSettings); let s = settings.analytes.find(x => x.analyte === key || x.analyte.toLowerCase() === String(key).toLowerCase()); if (!s) { const legacy = ELECTROLYTE_PRESETS[String(key).toLowerCase()]; if (legacy) s = settings.analytes.find(x => x.analyte === legacy.analyte) || { analyte: legacy.analyte, dosesTotal: legacy.dosesTotal, doseIntervalMinutes: legacy.doseIntervalMinutes, recheckDelayMinutes: legacy.recheckDelayMinutes, callMDRequired: legacy.callMDRequired }; } if (!s) return; protocolForm.analyte = s.analyte; protocolForm.dosesRemaining = s.dosesTotal; protocolForm.dosesTotal = s.dosesTotal; protocolForm.doseIntervalMinutes = s.doseIntervalMinutes; protocolForm.recheckDelayMinutes = s.recheckDelayMinutes; protocolForm.callMDRequired = Boolean(s.callMDRequired); renderProtocolModalForm(); haptic(10); showToast('Preset loaded - verify orders'); } catch (e) {} }
+        function adjustProtocolDoses(delta) { protocolForm.dosesRemaining = Math.min(4, Math.max(0, protocolForm.dosesRemaining + delta)); if (protocolForm.dosesRemaining > 0) protocolForm.dosesTotal = protocolForm.dosesRemaining; renderProtocolModalForm(); haptic(8); }
+        function setProtocolRecheck(m) { protocolForm.recheckDelayMinutes = m; renderProtocolModalForm(); haptic(8); }
+        function setProtocolDoseInterval(m) { protocolForm.doseIntervalMinutes = m; renderProtocolModalForm(); haptic(8); }
+        function toggleProtocolCallMD() { protocolForm.callMDRequired = !protocolForm.callMDRequired; renderProtocolModalForm(); haptic(8); }
+        const PROTOCOL_SAFETY_RANGES = {
+            K: { min: 1.5, max: 8, presetThreshold: 3.3, presetLabel: 'K < 3.3' },
+            Mg: { min: 0.5, max: 10, presetThreshold: 1.7, presetLabel: 'Mg < 1.7' },
+            Phos: { min: 0.5, max: 10, presetThreshold: 2.0, presetLabel: 'Phos < 2.0' },
+            Ca: { min: 3, max: 15, presetThreshold: 8.5, presetLabel: 'Ca low (< 8.5)' }
+        };
+        function validateProtocolLocally(room, analyte, levelStr, dosesRemaining, recheckDelayMinutes, status, excludeProtocolId) {
+            try {
+                try { const settings = (state && state.protocolSettings) ? normalizeProtocolSettings(state.protocolSettings) : null; if (settings && settings.localFlagsEnabled === false) return null; } catch (_) {}
+                const levelRaw = String(levelStr != null ? levelStr : '').trim();
+                const levelNum = Number(levelRaw);
+                if (!levelRaw || !Number.isFinite(levelNum)) return String(analyte) + ' level "' + (levelRaw || 'blank') + '" is not numeric - verify units/orders.';
+                const range = PROTOCOL_SAFETY_RANGES[analyte];
+                if (range && (levelNum < range.min || levelNum > range.max)) return String(analyte) + ' ' + levelRaw + ' is outside conservative safety range ' + range.min + '-' + range.max + ' - verify units/orders.';
+                try {
+                    const setting = getProtocolSetting(analyte);
+                    if (setting && setting.enabled !== false) {
+                        const thr = Number(setting.threshold);
+                        if (Number.isFinite(thr)) {
+                            const dir = setting.direction || '<';
+                            let mismatch = false;
+                            if (dir === '<' && levelNum >= thr) mismatch = true;
+                            else if (dir === '>' && levelNum <= thr) mismatch = true;
+                            else if (dir === '<=' && levelNum > thr) mismatch = true;
+                            else if (dir === '>=' && levelNum < thr) mismatch = true;
+                            if (mismatch) return String(analyte) + ' ' + levelRaw + ' does not match preset ' + String(analyte) + ' ' + dir + ' ' + thr + ' (threshold ' + thr + ') - verify units/orders.';
+                        }
+                    }
+                } catch (_) {}
+                if (room && Array.isArray(room.protocols)) {
+                    const dup = room.protocols.find(p => p.id !== excludeProtocolId && p.status !== 'complete' && p.analyte === analyte);
+                    if (dup) return 'Duplicate active ' + String(analyte) + ' protocol already exists in this room - verify orders before adding another.';
+                }
+                if (dosesRemaining === 0 && status === 'doses-pending') return String(analyte) + ' ' + levelRaw + ' logic mismatch: dosesRemaining is 0 but status is doses-pending - verify orders.';
+                if (Number(recheckDelayMinutes) < 30) return String(analyte) + ' ' + levelRaw + ' recheck delay ' + String(recheckDelayMinutes) + 'm is < 30m - verify units/orders.';
+                return null;
+            } catch (e) { return null; }
+        }
+        function doSilentAIProtocolCheck(roomId, protocolId, payload) {
+            try {
+                try { const settings = (state && state.protocolSettings) ? normalizeProtocolSettings(state.protocolSettings) : null; if (settings && settings.aiCheckEnabled === false) return; } catch (_) {}
+                if (typeof window.callOpenRouter !== 'function') return;
+                const systemContent = 'You are a silent electrolyte protocol safety double-check. Respond ONLY with valid JSON {"flag": boolean, "reason": string}. Flag only if analyte/level/doses/recheck look mismatched or unsafe. Never calculate a dose. Keep reason short and include verify units/orders.';
+                const setting = getProtocolSetting(payload.analyte);
+                const expected = setting ? ', expectedThreshold: ' + setting.direction + ' ' + setting.threshold + ', expectedDoses: ' + setting.dosesTotal + ', expectedRecheckDelayMinutes: ' + setting.recheckDelayMinutes + ', expectedDoseIntervalMinutes: ' + setting.doseIntervalMinutes : '';
+                const userContent = 'analyte: ' + payload.analyte + ', level: ' + payload.level + ', dosesRemaining: ' + payload.dosesRemaining + ', recheckDelayMinutes: ' + payload.recheckDelayMinutes + expected;
+                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000));
+                const aiPromise = window.callOpenRouter([{ role: 'system', content: systemContent }, { role: 'user', content: userContent }], { title: 'ShiftFlow RN Protocol Safety Check', temperature: 0, maxTokens: 200 });
+                Promise.race([aiPromise, timeoutPromise]).then((raw) => {
+                    try {
+                        const cleaned = String(raw || '').replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+                        const startIdx = cleaned.indexOf('{');
+                        const endIdx = cleaned.lastIndexOf('}');
+                        if (startIdx === -1 || endIdx <= startIdx) return;
+                        const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
+                        if (!parsed || parsed.flag !== true) return;
+                        const reason = typeof parsed.reason === 'string' && parsed.reason.trim() ? parsed.reason.trim().slice(0, 300) : 'AI safety check flagged this protocol - verify units/orders.';
+                        const room = state.rooms.find(r => r.id === roomId);
+                        if (!room || !Array.isArray(room.protocols)) return;
+                        const p = room.protocols.find(x => x.id === protocolId);
+                        if (!p) return;
+                        if (p.flagReason) return;
+                        p.flagReason = reason;
+                        p.flagAcknowledged = false;
+                        p.flagAt = Date.now();
+                        p.flagSource = 'ai';
+                        saveState();
+                        renderAll();
+                        if (activeSheetRoomId === roomId && !isSheetEditing() && !isProtocolEditing()) renderRoomSheet(roomId);
+                    } catch (e) {}
+                }).catch(() => {});
+            } catch (e) {}
+        }
+        function runSilentAIProtocolCheck(roomId, protocolId, payload) {
+            try {
+                if (!roomId || !protocolId || !payload) return;
+                try { const settings = (state && state.protocolSettings) ? normalizeProtocolSettings(state.protocolSettings) : null; if (settings && settings.aiCheckEnabled === false) return; } catch (_) {}
+                const hasCreds = typeof window.__hasOpenRouterCreds === 'function' ? window.__hasOpenRouterCreds() : false;
+                if (!hasCreds) {
+                    setTimeout(() => { try { if (typeof window.__hasOpenRouterCreds === 'function' && window.__hasOpenRouterCreds()) doSilentAIProtocolCheck(roomId, protocolId, payload); } catch (e) {} }, 800);
+                    return;
+                }
+                doSilentAIProtocolCheck(roomId, protocolId, payload);
+            } catch (e) {}
+        }
+        function protocolAcknowledgeFlag(roomId, protocolId) {
+            const room = state.rooms.find(r => r.id === roomId); if (!room || !Array.isArray(room.protocols)) return;
+            const p = room.protocols.find(x => x.id === protocolId); if (!p) return;
+            p.flagAcknowledged = true;
+            saveState(); renderAll(); if (activeSheetRoomId === roomId && !isSheetEditing() && !isProtocolEditing()) renderRoomSheet(roomId); haptic(8);
+        }
+        function editProtocol(roomId, protocolId) {
+            const room = state.rooms.find(r => r.id === roomId); if (!room || !Array.isArray(room.protocols)) return;
+            const p = room.protocols.find(x => x.id === protocolId); if (!p) return;
+            editingProtocolId = protocolId;
+            protocolModalRoomId = roomId;
+            protocolForm = { analyte: p.analyte, dosesRemaining: p.dosesRemaining, dosesTotal: p.dosesTotal, doseIntervalMinutes: p.doseIntervalMinutes, recheckDelayMinutes: p.recheckDelayMinutes, callMDRequired: Boolean(p.callMDRequired) };
+            const lvl = document.getElementById('protocol-level-input'); if (lvl) lvl.value = String(p.level || '');
+            renderProtocolModalForm();
+            document.getElementById('protocol-modal').classList.remove('hidden');
+            haptic(10);
+            setTimeout(() => { const el = document.getElementById('protocol-level-input'); if (el) el.focus(); }, 80);
+        }
+        function saveProtocol() {
+            if (!protocolModalRoomId) return;
+            const room = state.rooms.find(r => r.id === protocolModalRoomId); if (!room) return;
+            if (!Array.isArray(room.protocols)) room.protocols = [];
+            const isEditing = Boolean(editingProtocolId);
+            const existing = isEditing ? room.protocols.find(p => p.id === editingProtocolId) : null;
+            if (isEditing && !existing) { editingProtocolId = null; return; }
+            if (!isEditing && room.protocols.filter(p => p.status !== 'complete').length >= 3) { showToast('Max 3 protocols per room'); return; }
+            const levelInput = document.getElementById('protocol-level-input');
+            const level = levelInput ? String(levelInput.value).trim().slice(0, 10) : '';
+            if (!level) { showToast('Enter level'); return; }
+            const now = Date.now();
+            const dosesRemaining = protocolForm.dosesRemaining;
+            const dosesTotal = dosesRemaining > 0 ? dosesRemaining : (protocolForm.dosesTotal || 1);
+            const status = dosesRemaining > 0 ? 'doses-pending' : 'awaiting-recheck';
+            const nextDue = dosesRemaining > 0 ? now + protocolForm.doseIntervalMinutes * 60000 : now + protocolForm.recheckDelayMinutes * 60000;
+            const flagReason = validateProtocolLocally(room, protocolForm.analyte, level, dosesRemaining, protocolForm.recheckDelayMinutes, status, isEditing ? editingProtocolId : null);
+            const flagFields = flagReason ? { flagReason, flagAcknowledged: false, flagAt: now, flagSource: 'local' } : { flagReason: null, flagAcknowledged: false, flagAt: null, flagSource: null };
+            let savedProtocolId;
+            if (isEditing && existing) {
+                existing.analyte = protocolForm.analyte;
+                existing.level = level;
+                existing.dosesTotal = dosesTotal;
+                existing.dosesRemaining = dosesRemaining;
+                existing.doseIntervalMinutes = protocolForm.doseIntervalMinutes;
+                existing.recheckDelayMinutes = protocolForm.recheckDelayMinutes;
+                existing.callMDRequired = Boolean(protocolForm.callMDRequired);
+                existing.status = status;
+                existing.nextDue = nextDue;
+                existing.alerted = false;
+                existing.flagReason = flagFields.flagReason;
+                existing.flagAcknowledged = flagFields.flagAcknowledged;
+                existing.flagAt = flagFields.flagAt;
+                existing.flagSource = flagFields.flagSource;
+                savedProtocolId = existing.id;
+            } else {
+                savedProtocolId = 'proto-' + now + '-' + Math.random().toString(36).slice(2, 7);
+                room.protocols.push({ id: savedProtocolId, analyte: protocolForm.analyte, level, dosesTotal, dosesRemaining, doseIntervalMinutes: protocolForm.doseIntervalMinutes, recheckDelayMinutes: protocolForm.recheckDelayMinutes, callMDRequired: Boolean(protocolForm.callMDRequired), callMDDone: false, status, nextDue, lastDoseAt: null, createdAt: now, alerted: false, flagReason: flagFields.flagReason, flagAcknowledged: flagFields.flagAcknowledged, flagAt: flagFields.flagAt, flagSource: flagFields.flagSource });
+            }
+            const aiPayload = { analyte: protocolForm.analyte, level, dosesRemaining, recheckDelayMinutes: protocolForm.recheckDelayMinutes };
+            const savedRoomId = room.id;
+            const wasEditing = isEditing;
+            editingProtocolId = null;
+            saveState(); closeProtocolModal(); renderAll(); if (activeSheetRoomId === room.id) renderRoomSheet(room.id); haptic(12); showToast(wasEditing ? 'Protocol updated: ' + protocolForm.analyte + '+ ' + level : 'Protocol added: ' + protocolForm.analyte + '+ ' + level);
+            runSilentAIProtocolCheck(savedRoomId, savedProtocolId, aiPayload);
+        }
+        function protocolDoseGiven(roomId, protocolId) {
+            const room = state.rooms.find(r => r.id === roomId); if (!room || !Array.isArray(room.protocols)) return;
+            const p = room.protocols.find(x => x.id === protocolId); if (!p || p.status === 'complete' || p.dosesRemaining <= 0) return;
+            const now = Date.now();
+            p.dosesRemaining--; p.lastDoseAt = now; p.alerted = false;
+            if (p.dosesRemaining > 0) { p.status = 'doses-pending'; p.nextDue = now + p.doseIntervalMinutes * 60000; }
+            else { p.status = 'awaiting-recheck'; p.nextDue = now + p.recheckDelayMinutes * 60000; }
+            saveState(); renderAll(); if (activeSheetRoomId === roomId) renderRoomSheet(roomId); haptic(10); showToast(p.status === 'awaiting-recheck' ? 'Recheck in ' + formatCountdown(p.nextDue - now) : 'Dose given: ' + p.analyte + '+');
+        }
+        function protocolRecheckDone(roomId, protocolId) {
+            const room = state.rooms.find(r => r.id === roomId); if (!room || !Array.isArray(room.protocols)) return;
+            const p = room.protocols.find(x => x.id === protocolId); if (!p) return;
+            p.status = 'complete'; p.nextDue = null; p.alerted = false;
+            room.protocols = room.protocols.filter(x => x.id !== protocolId);
+            saveState(); renderAll(); if (activeSheetRoomId === roomId) renderRoomSheet(roomId); haptic(10); showToast('Recheck done: ' + p.analyte + '+');
+        }
+        function protocolSnooze(roomId, protocolId) {
+            const room = state.rooms.find(r => r.id === roomId); if (!room || !Array.isArray(room.protocols)) return;
+            const p = room.protocols.find(x => x.id === protocolId); if (!p) return;
+            p.nextDue = Date.now() + 15 * 60000; p.alerted = false;
+            saveState(); renderAll(); if (activeSheetRoomId === roomId) renderRoomSheet(roomId); haptic(8); showToast('Snoozed 15m: ' + p.analyte + '+');
+        }
+        function protocolCancel(roomId, protocolId) {
+            const room = state.rooms.find(r => r.id === roomId); if (!room || !Array.isArray(room.protocols)) return;
+            room.protocols = room.protocols.filter(x => x.id !== protocolId);
+            saveState(); renderAll(); if (activeSheetRoomId === roomId) renderRoomSheet(roomId); haptic(8); showToast('Protocol cancelled');
+        }
+        function protocolToggleCallMD(roomId, protocolId) {
+            const room = state.rooms.find(r => r.id === roomId); if (!room || !Array.isArray(room.protocols)) return;
+            const p = room.protocols.find(x => x.id === protocolId); if (!p) return;
+            p.callMDDone = !p.callMDDone;
+            saveState(); renderAll(); if (activeSheetRoomId === roomId) renderRoomSheet(roomId); haptic(8);
+        }
+
+        let settingsDraft = null;
+        function isSettingsEditing() {
+            const ae = document.activeElement;
+            if (!ae || (ae.tagName !== 'INPUT' && ae.tagName !== 'TEXTAREA' && ae.tagName !== 'SELECT')) return false;
+            const m = document.getElementById('settings-modal');
+            return Boolean(m && m.contains(ae));
+        }
+        function openSettingsModal() {
+            try {
+                settingsDraft = normalizeProtocolSettings(state.protocolSettings);
+                renderSettingsModal(true);
+                document.getElementById('settings-modal').classList.remove('hidden');
+                haptic(10);
+            } catch (e) {}
+        }
+        function closeSettingsModal() {
+            const m = document.getElementById('settings-modal');
+            if (m) m.classList.add('hidden');
+            settingsDraft = null;
+        }
+        function renderSettingsModal(force) {
+            try {
+                if (!force && isSettingsEditing()) return;
+                const draft = settingsDraft || normalizeProtocolSettings(state.protocolSettings);
+                settingsDraft = draft;
+                const listEl = document.getElementById('settings-protocol-list');
+                if (!listEl) return;
+                listEl.innerHTML = draft.analytes.map((s, i) => `<div data-setting-index="${i}" class="surface-subtle border rounded-2xl p-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-main">${escapeHTML(s.analyte)}</span><div class="flex gap-1.5"><button type="button" onclick="editProtocolSetting(${i})" class="tap px-2 py-1 rounded-lg surface-card border text-[10px] font-extrabold text-sub">Edit</button><button type="button" onclick="deleteProtocolSetting(${i})" class="tap px-2 py-1 rounded-lg text-rose-500 text-[10px] font-extrabold">Delete</button></div></div><div class="grid grid-cols-2 gap-1.5"><label class="text-[10px] font-bold text-dim">Threshold<input type="text" inputmode="decimal" id="settings-threshold-${i}" value="${escapeHTML(String(s.threshold))}" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"></label><label class="text-[10px] font-bold text-dim">Direction<select id="settings-direction-${i}" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"><option value="<" ${s.direction === '<' ? 'selected' : ''}>&lt;</option><option value=">" ${s.direction === '>' ? 'selected' : ''}>&gt;</option><option value="<=" ${s.direction === '<=' ? 'selected' : ''}>&lt;=</option><option value=">=" ${s.direction === '>=' ? 'selected' : ''}>&gt;=</option></select></label><label class="text-[10px] font-bold text-dim">Doses (0-4)<input type="number" id="settings-doses-${i}" value="${s.dosesTotal}" min="0" max="4" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"></label><label class="text-[10px] font-bold text-dim">Dose Interval (15-720m)<input type="number" id="settings-doseinterval-${i}" value="${s.doseIntervalMinutes}" min="15" max="720" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"></label><label class="text-[10px] font-bold text-dim">Recheck (30-720m)<input type="number" id="settings-recheck-${i}" value="${s.recheckDelayMinutes}" min="30" max="720" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"></label><label class="text-[10px] font-bold text-dim">Label<input type="text" id="settings-label-${i}" maxlength="120" value="${escapeHTML(s.label || '')}" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"></label></div><div class="flex flex-wrap gap-3"><label class="flex items-center gap-1.5 text-[11px] font-extrabold text-main"><input type="checkbox" id="settings-callmd-${i}" ${s.callMDRequired ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">Call MD</label><label class="flex items-center gap-1.5 text-[11px] font-extrabold text-main"><input type="checkbox" id="settings-enabled-${i}" ${s.enabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">Enabled</label></div></div>`).join('') || '<p class="text-[11px] font-semibold text-dim">No analytes configured.</p>';
+                const localToggle = document.getElementById('settings-local-toggle'); if (localToggle) localToggle.checked = draft.localFlagsEnabled !== false;
+                const aiToggle = document.getElementById('settings-ai-toggle'); if (aiToggle) aiToggle.checked = draft.aiCheckEnabled !== false;
+            } catch (e) {}
+        }
+        function collectSettingsFromDOM() {
+            try {
+                if (!settingsDraft) return true;
+                settingsDraft.analytes.forEach((s, i) => {
+                    const thrEl = document.getElementById('settings-threshold-' + i);
+                    const dirEl = document.getElementById('settings-direction-' + i);
+                    const dosesEl = document.getElementById('settings-doses-' + i);
+                    const intervalEl = document.getElementById('settings-doseinterval-' + i);
+                    const recheckEl = document.getElementById('settings-recheck-' + i);
+                    const labelEl = document.getElementById('settings-label-' + i);
+                    const callEl = document.getElementById('settings-callmd-' + i);
+                    const enabledEl = document.getElementById('settings-enabled-' + i);
+                    if (thrEl) s.threshold = thrEl.value;
+                    if (dirEl) s.direction = dirEl.value;
+                    if (dosesEl) s.dosesTotal = dosesEl.value;
+                    if (intervalEl) s.doseIntervalMinutes = intervalEl.value;
+                    if (recheckEl) s.recheckDelayMinutes = recheckEl.value;
+                    if (labelEl) s.label = labelEl.value;
+                    if (callEl) s.callMDRequired = callEl.checked;
+                    if (enabledEl) s.enabled = enabledEl.checked;
+                });
+                const localToggle = document.getElementById('settings-local-toggle'); if (localToggle) settingsDraft.localFlagsEnabled = localToggle.checked;
+                const aiToggle = document.getElementById('settings-ai-toggle'); if (aiToggle) settingsDraft.aiCheckEnabled = aiToggle.checked;
+                return true;
+            } catch (e) { return false; }
+        }
+        function saveProtocolSettings() {
+            try {
+                if (!settingsDraft) settingsDraft = normalizeProtocolSettings(state.protocolSettings);
+                collectSettingsFromDOM();
+                for (let i = 0; i < settingsDraft.analytes.length; i++) {
+                    const s = settingsDraft.analytes[i];
+                    const thr = Number(String(s.threshold).trim());
+                    if (!String(s.threshold).trim() || !Number.isFinite(thr)) { showToast('Invalid threshold for ' + s.analyte); return; }
+                    const doses = Number(s.dosesTotal);
+                    if (!Number.isFinite(doses) || doses < 0 || doses > 4) { showToast('Invalid doses for ' + s.analyte); return; }
+                    const interval = Number(s.doseIntervalMinutes);
+                    if (!Number.isFinite(interval) || interval < 15 || interval > 720) { showToast('Invalid dose interval for ' + s.analyte); return; }
+                    const recheck = Number(s.recheckDelayMinutes);
+                    if (!Number.isFinite(recheck) || recheck < 30 || recheck > 720) { showToast('Invalid recheck for ' + s.analyte); return; }
+                    s.threshold = thr; s.dosesTotal = doses; s.doseIntervalMinutes = interval; s.recheckDelayMinutes = recheck;
+                    s.label = String(s.label || '').slice(0, 120);
+                    s.analyte = String(s.analyte || '').trim().slice(0, 10);
+                    if (!s.analyte) { showToast('Invalid analyte'); return; }
+                }
+                const seen = {};
+                for (const s of settingsDraft.analytes) { if (seen[s.analyte]) { showToast('Duplicate analyte ' + s.analyte); return; } seen[s.analyte] = true; }
+                state.protocolSettings = normalizeProtocolSettings(settingsDraft);
+                settingsDraft = normalizeProtocolSettings(state.protocolSettings);
+                saveState(true);
+                renderSettingsModal(true);
+                renderAll();
+                haptic(12);
+                showToast('Settings saved');
+            } catch (e) { showToast('Invalid settings'); }
+        }
+        function addCustomAnalyteSetting() {
+            try {
+                collectSettingsFromDOM();
+                const input = document.getElementById('settings-custom-analyte');
+                const analyte = input ? String(input.value).trim().slice(0, 10) : '';
+                if (!analyte) { showToast('Enter custom analyte'); return; }
+                if (settingsDraft.analytes.some(s => s.analyte === analyte)) { showToast('Analyte already exists'); return; }
+                if (settingsDraft.analytes.length >= 12) { showToast('Max 12 analytes'); return; }
+                settingsDraft.analytes.push({ analyte, label: '', direction: '<', threshold: 0, dosesTotal: 1, doseIntervalMinutes: 60, recheckDelayMinutes: 120, callMDRequired: false, enabled: true });
+                if (input) input.value = '';
+                renderSettingsModal(true);
+                haptic(10);
+            } catch (e) {}
+        }
+        function deleteProtocolSetting(idx) {
+            try {
+                collectSettingsFromDOM();
+                if (idx < 0 || idx >= settingsDraft.analytes.length) return;
+                settingsDraft.analytes.splice(idx, 1);
+                renderSettingsModal(true);
+                haptic(8);
+            } catch (e) {}
+        }
+        function editProtocolSetting(idx) {
+            try {
+                const el = document.getElementById('settings-threshold-' + idx);
+                if (el) { el.focus(); if (el.select) el.select(); }
+                haptic(8);
+            } catch (e) {}
+        }
+        function resetProtocolSettingsToDefaults() {
+            try {
+                settingsDraft = getDefaultProtocolSettings();
+                renderSettingsModal(true);
+                haptic(10);
+                showToast('Defaults loaded - Save to apply');
+            } catch (e) {}
+        }
+        function toggleSettingsLocal() { const el = document.getElementById('settings-local-toggle'); if (el) el.checked = !el.checked; }
+        function toggleSettingsAI() { const el = document.getElementById('settings-ai-toggle'); if (el) el.checked = !el.checked; }
 
         function toggleSingleTask(roomId, taskKey) {
             const room = state.rooms.find(r => r.id === roomId);
@@ -1870,12 +2675,14 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             setRoomTimer(roomId, mins, `${mins}m`);
         }
 
+        let noteBoardRenderTimer = null;
         function updateRoomNote(roomId, text) {
             const room = state.rooms.find(r => r.id === roomId);
             if (!room) return;
             room.note = text.slice(0, 90);
             saveState(false);
-            renderBoard();
+            clearTimeout(noteBoardRenderTimer);
+            noteBoardRenderTimer = setTimeout(() => { renderBoard(); }, 800);
         }
 
         function appendQuickNote(roomId, snippet) {
@@ -2002,6 +2809,13 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                     return `<span class="text-[9px] font-extrabold tracking-wide px-1.5 py-0.5 rounded-md border ${tagClass}">${def.label}</span>`;
                 }).join('');
 
+                const customTasksList = Array.isArray(room.customTasks) ? room.customTasks : [];
+                const customOverdue = customTasksList.filter(t => t.nextDue < now);
+                const customNext = customTasksList.length ? [...customTasksList].sort((a, b) => a.nextDue - b.nextDue)[0] : null;
+                const customNextMins = customNext ? Math.max(0, Math.ceil((customNext.nextDue - now) / 60000)) : 0;
+                const customChipHTML = customTasksList.length ? `<div class="flex items-center gap-1.5 text-[11px] font-extrabold ${customOverdue.length ? 'text-rose-500' : isDone ? 'text-white' : 'text-sub'}"><i class="ph-bold ph-repeat"></i><span class="truncate">${customOverdue.length ? customOverdue.length + ' overdue' : 'Next: ' + escapeHTML(customNext.label) + ' in ' + customNextMins + 'm'}</span></div>` : '';
+                const activeProtocols = (Array.isArray(room.protocols) ? room.protocols : []).filter(p => p.status !== 'complete');
+                const protocolPillHTML = activeProtocols.length ? activeProtocols.map(p => { const overdue = p.nextDue && p.nextDue < now; const label = p.status === 'awaiting-recheck' ? 'RECHECK' : (p.analyte + '+'); const txt = p.nextDue ? formatCountdown(p.nextDue - now) : ''; const isFlagged = Boolean(p.flagReason && !p.flagAcknowledged); return `<button type="button" onclick="openRoomSheet('${room.id}')" title="Electrolyte protocol" class="tap font-mono-num text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-xs ${isFlagged ? (overdue ? 'bg-rose-500 text-white animate-pulse' : 'bg-amber-500 text-slate-950') : (overdue ? 'bg-violet-600 text-white animate-pulse' : 'bg-indigo-600 text-white')}"><i class="ph-bold ph-flask-conical"></i>${isFlagged ? '<i class="ph-fill ph-warning"></i>' : ''}<span>${escapeHTML(label)}</span><span data-protocol-text="${room.id}:${p.id}">${txt}</span></button>`; }).join('') : '';
                 const dragAttrs = isReorderMode
                     ? `draggable="true" ondragstart="handleCardDragStart(event, '${room.id}')" ondragover="handleCardDragOver(event)" ondrop="handleCardDrop(event, '${room.id}')" ondragend="handleCardDragEnd(event)"`
                     : '';
@@ -2059,6 +2873,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
 
                         <!-- Right Actions: Active Timer Pill & Room Settings -->
                         <div class="flex items-center gap-1.5 shrink-0">
+                            ${protocolPillHTML}
                             ${hasTimer ? `
                                 <button type="button" onclick="setRoomTimer('${room.id}', null, '')" title="Tap to clear timer" class="tap font-mono-num text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-xs ${
                                     isTimerDue ? 'bg-amber-400 text-slate-950 animate-pulse' : isDone ? 'bg-black/25 text-white border border-white/20' : 'bg-slate-900 text-white'
@@ -2161,6 +2976,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                             ${room.note ? escapeHTML(room.note) : 'Add quick note (drip, labs, IV site)...'}
                         </span>
                     </button>
+                    ${customChipHTML}
                 </article>
                 `;
             }).join('');
@@ -2194,6 +3010,8 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const overdueItems = [];
             const currentRoundItems = [];
             const pendingMilestones = [];
+            const customDueItems = [];
+            const protocolItems = [];
 
             state.rooms.forEach(room => {
                 if (room.timerEnd) {
@@ -2216,9 +3034,11 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 if (!room.tasks.carePlan) pendingMilestones.push({ room, key: 'carePlan', label: 'Care Plan Update' });
                 if (!room.tasks.teleStrip) pendingMilestones.push({ room, key: 'teleStrip', label: 'Telemetry Strip' });
                 if (!room.tasks.handoff) pendingMilestones.push({ room, key: 'handoff', label: 'Shift Handoff' });
+                if (Array.isArray(room.customTasks)) room.customTasks.forEach(t => { if (t.nextDue < now || t.nextDue - now <= 30 * 60000) customDueItems.push({ room, task: t, isOverdue: t.nextDue < now }); });
+                if (Array.isArray(room.protocols)) room.protocols.forEach(p => { if (p.status !== 'complete' && p.nextDue) protocolItems.push({ room, protocol: p, isOverdue: p.nextDue < now }); });
             });
 
-            const urgentTotal = dueTimers.filter(t => t.isDue).length + overdueItems.length + currentRoundItems.length;
+            const urgentTotal = dueTimers.filter(t => t.isDue).length + overdueItems.length + currentRoundItems.length + customDueItems.filter(i => i.isOverdue).length + protocolItems.filter(i => i.isOverdue).length;
             if (countPill) {
                 countPill.textContent = `${urgentTotal} due`;
                 countPill.className = urgentTotal > 0
@@ -2258,6 +3078,21 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                                 </div>
                             </div>
                         `).join('')}
+                    </div>
+                </div>
+                `;
+            }
+
+            // 1b. Rechecks & Electrolyte Protocols
+            if (protocolItems.length > 0) {
+                const sortedProtocols = [...protocolItems].sort((a, b) => a.protocol.nextDue - b.protocol.nextDue);
+                html += `
+                <div class="space-y-2">
+                    <h3 class="text-[11px] font-extrabold uppercase tracking-widest text-indigo-500 flex items-center gap-1.5">
+                        <i class="ph-fill ph-flask-conical"></i> Rechecks &amp; Electrolyte Protocols (${sortedProtocols.length})
+                    </h3>
+                    <div class="space-y-2">
+                        ${sortedProtocols.map(item => { const p = item.protocol; const doseNum = Math.min(p.dosesTotal, Math.max(1, p.dosesTotal - p.dosesRemaining + 1)); const statusText = item.isOverdue ? (p.status === 'awaiting-recheck' ? 'RECHECK DUE' : 'DOSE DUE') : p.status === 'awaiting-recheck' ? 'Recheck in ' + formatCountdown(p.nextDue - now) : 'Dose ' + doseNum + '/' + p.dosesTotal + ' in ' + formatCountdown(p.nextDue - now); const isFlagged = Boolean(p.flagReason && !p.flagAcknowledged); const flagBannerHTML = isFlagged ? `<div class="rounded-xl bg-amber-500/15 border border-amber-500/40 px-3 py-2 space-y-1.5"><p class="text-[11px] font-extrabold text-amber-600 flex items-start gap-1.5"><i class="ph-fill ph-warning shrink-0 mt-0.5"></i><span>${escapeHTML(p.flagReason)}</span></p><p class="text-[10px] font-bold text-dim">Tracking only - verify with MAR, pharmacy and provider orders. Flag is a double-check prompt, not a dose recommendation.</p><button type="button" onclick="protocolAcknowledgeFlag('${item.room.id}', '${p.id}')" class="tap px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-[11px] font-extrabold">Acknowledge</button></div>` : ''; return `<div class="surface-card border ${item.isOverdue ? 'border-violet-500/50' : 'border-indigo-500/30'} rounded-2xl p-3 space-y-2">${flagBannerHTML}<div class="flex items-center justify-between gap-2"><div class="min-w-0"><span class="font-mono-num text-sm font-extrabold text-main">Rm ${escapeHTML(item.room.number)}</span><p class="text-xs font-bold text-indigo-500 truncate">${escapeHTML(p.analyte)}+ ${escapeHTML(String(p.level))}</p><p class="text-[10px] font-bold ${item.isOverdue ? 'text-violet-600' : 'text-dim'}"><span data-protocol-text="${item.room.id}:${p.id}">${formatCountdown(p.nextDue - now)}</span> • ${statusText}</p></div><button type="button" onclick="protocolToggleCallMD('${item.room.id}', '${p.id}')" class="tap shrink-0 px-2.5 py-1.5 rounded-xl border text-[10px] font-extrabold ${p.callMDDone ? 'bg-emerald-600 text-white border-emerald-600' : p.callMDRequired ? 'bg-amber-500/15 text-amber-600 border-amber-500/40' : 'surface-subtle text-sub'}"><i class="ph-bold ${p.callMDDone ? 'ph-check' : 'ph-phone'} mr-1"></i>${p.callMDRequired ? (p.callMDDone ? 'MD Called' : 'Call MD') : 'No MD Req'}</button></div><div class="flex flex-wrap gap-1.5">${p.status === 'doses-pending' ? `<button type="button" onclick="protocolDoseGiven('${item.room.id}', '${p.id}')" class="tap px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">Dose Given</button>` : ''}${p.status === 'awaiting-recheck' ? `<button type="button" onclick="protocolRecheckDone('${item.room.id}', '${p.id}')" class="tap px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">Recheck Done</button>` : ''}<button type="button" onclick="protocolSnooze('${item.room.id}', '${p.id}')" class="tap px-3 py-1.5 rounded-xl surface-subtle border text-xs font-extrabold text-sub">Snooze +15m</button><button type="button" onclick="protocolCancel('${item.room.id}', '${p.id}')" class="tap px-3 py-1.5 rounded-xl text-rose-500 text-xs font-extrabold">Cancel</button></div></div>`; }).join('')}
                     </div>
                 </div>
                 `;
@@ -2320,6 +3155,29 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 `;
             }
 
+            if (customDueItems.length > 0) {
+                const sortedCustom = [...customDueItems].sort((a, b) => a.task.nextDue - b.task.nextDue);
+                html += `
+                <div class="space-y-2">
+                    <h3 class="text-[11px] font-extrabold uppercase tracking-widest text-indigo-500 flex items-center gap-1.5">
+                        <i class="ph-fill ph-repeat"></i> Custom Recurring Due (${sortedCustom.length})
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        ${sortedCustom.map(item => `
+                            <div class="surface-card border ${item.isOverdue ? 'border-rose-500/40' : 'border-indigo-500/30'} rounded-2xl p-3 flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <span class="font-mono-num text-sm font-extrabold text-main">Rm ${escapeHTML(item.room.number)}</span>
+                                    <p class="text-xs font-bold ${item.isOverdue ? 'text-rose-500' : 'text-indigo-500'} truncate">${escapeHTML(item.task.label)}</p>
+                                    <p class="text-[10px] font-bold text-dim">${item.isOverdue ? 'Overdue' : 'Due in ' + Math.max(0, Math.ceil((item.task.nextDue - now) / 60000)) + 'm'}</p>
+                                </div>
+                                <button onclick="markCustomTaskDone('${item.room.id}', '${item.task.id}')" class="tap shrink-0 px-3 py-1.5 rounded-xl ${item.isOverdue ? 'bg-rose-500/12 text-rose-500' : 'bg-indigo-500/12 text-indigo-500'} text-xs font-extrabold">Mark Done</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                `;
+            }
+
             // 5. Remaining Shift Charting Milestones
             if (pendingMilestones.length > 0) {
                 html += `
@@ -2358,9 +3216,11 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         function closeRoomSheet() {
             document.getElementById('room-sheet-modal').classList.add('hidden');
             activeSheetRoomId = null;
+            renderBoard();
         }
 
         function renderRoomSheet(roomId) {
+            if (isSheetEditing()) return;
             const room = state.rooms.find(r => r.id === roomId);
             if (!room) return;
 
@@ -2399,6 +3259,18 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
 
             const hasTimer = Boolean(room.timerEnd);
             const timerText = hasTimer ? formatCountdown(room.timerEnd - Date.now()) : '';
+            const sheetCustomTasks = Array.isArray(room.customTasks) ? room.customTasks : [];
+            const sheetNow = Date.now();
+            const customTasksListHTML = sheetCustomTasks.length ? sheetCustomTasks.map(t => {
+                const overdue = t.nextDue < sheetNow;
+                const dueText = overdue ? 'Overdue' : formatCountdown(t.nextDue - sheetNow);
+                return `<div class="flex items-center justify-between gap-2 surface-subtle border rounded-xl px-3 py-2"><div class="min-w-0"><p class="text-xs font-extrabold text-main truncate">${escapeHTML(t.label)}</p><p class="text-[10px] font-bold ${overdue ? 'text-rose-500' : 'text-dim'}">${dueText} • q${t.intervalMinutes}m</p></div><div class="flex items-center gap-1 shrink-0"><button type="button" onclick="markCustomTaskDone('${room.id}', '${t.id}')" class="tap px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Done</button><button type="button" onclick="snoozeCustomTask('${room.id}', '${t.id}')" class="tap px-2 py-1.5 rounded-lg surface-card border text-[10px] font-extrabold text-sub">+15m</button><button type="button" onclick="deleteCustomTask('${room.id}', '${t.id}')" class="tap px-2 py-1.5 rounded-lg text-rose-500 text-[10px] font-extrabold"><i class="ph-bold ph-trash"></i></button></div></div>`;
+            }).join('') : '<p class="text-[11px] font-semibold text-dim">No recurring tasks yet.</p>';
+            const customTasksSectionHTML = `<div><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-2">Recurring Tasks</span><div class="space-y-1.5 mb-2">${customTasksListHTML}</div><div class="flex flex-wrap gap-1.5 mb-2"><button type="button" onclick="applyCustomTaskTemplate('${room.id}', 'postop')" class="tap px-2.5 py-1.5 rounded-xl surface-subtle border text-[10px] font-extrabold text-sub">Post-Op</button><button type="button" onclick="applyCustomTaskTemplate('${room.id}', 'drip')" class="tap px-2.5 py-1.5 rounded-xl surface-subtle border text-[10px] font-extrabold text-sub">Drip</button><button type="button" onclick="applyCustomTaskTemplate('${room.id}', 'bipap')" class="tap px-2.5 py-1.5 rounded-xl surface-subtle border text-[10px] font-extrabold text-sub">BiPAP/High-Flow</button><button type="button" onclick="applyCustomTaskTemplate('${room.id}', 'neuro')" class="tap px-2.5 py-1.5 rounded-xl surface-subtle border text-[10px] font-extrabold text-sub">Neuro</button></div><div class="flex gap-1.5"><input type="text" id="custom-task-label" maxlength="40" placeholder="Task label (e.g. Neuro Checks)" class="flex-1 text-sm font-semibold px-3 py-2 rounded-xl surface-subtle border text-main focus:border-teal-500 outline-none"><button type="button" onclick="addCustomTaskFromForm('${room.id}')" class="tap px-3 py-2 rounded-xl bg-teal-600 text-white font-extrabold text-xs">Add</button></div><div class="flex flex-wrap gap-1.5 mt-1.5"><button type="button" onclick="addCustomTaskPreset('${room.id}', 15)" class="tap px-2.5 py-1.5 rounded-lg surface-subtle border text-[10px] font-extrabold text-sub">15m</button><button type="button" onclick="addCustomTaskPreset('${room.id}', 30)" class="tap px-2.5 py-1.5 rounded-lg surface-subtle border text-[10px] font-extrabold text-sub">30m</button><button type="button" onclick="addCustomTaskPreset('${room.id}', 60)" class="tap px-2.5 py-1.5 rounded-lg surface-subtle border text-[10px] font-extrabold text-sub">1h</button><button type="button" onclick="addCustomTaskPreset('${room.id}', 120)" class="tap px-2.5 py-1.5 rounded-lg surface-subtle border text-[10px] font-extrabold text-sub">2h</button><button type="button" onclick="addCustomTaskPreset('${room.id}', 240)" class="tap px-2.5 py-1.5 rounded-lg surface-subtle border text-[10px] font-extrabold text-sub">4h</button></div></div>`;
+
+            const sheetProtocols = (Array.isArray(room.protocols) ? room.protocols : []).filter(p => p.status !== 'complete');
+            const protocolsListHTML = sheetProtocols.length ? sheetProtocols.map(p => { const overdue = p.nextDue && p.nextDue < sheetNow; const doseNum = Math.min(p.dosesTotal, Math.max(1, p.dosesTotal - p.dosesRemaining + 1)); const statusText = overdue ? (p.status === 'awaiting-recheck' ? 'RECHECK DUE' : 'DOSE DUE') : p.status === 'awaiting-recheck' ? 'Recheck in ' + formatCountdown(p.nextDue - sheetNow) : 'Dose ' + doseNum + '/' + p.dosesTotal + ' in ' + formatCountdown(p.nextDue - sheetNow); const isFlagged = Boolean(p.flagReason && !p.flagAcknowledged); const flagBannerHTML = isFlagged ? `<div class="rounded-xl bg-amber-500/15 border border-amber-500/40 px-2.5 py-2 space-y-1.5"><p class="text-[11px] font-extrabold text-amber-600 flex items-start gap-1.5"><i class="ph-fill ph-warning shrink-0 mt-0.5"></i><span>${escapeHTML(p.flagReason)}</span></p><p class="text-[10px] font-bold text-dim">Tracking only - verify with MAR, pharmacy and provider orders. Flag is a double-check prompt, not a dose recommendation.</p><div class="flex flex-wrap gap-1.5"><button type="button" onclick="protocolAcknowledgeFlag('${room.id}', '${p.id}')" class="tap px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[10px] font-extrabold">Acknowledge</button><button type="button" onclick="editProtocol('${room.id}', '${p.id}')" class="tap px-2.5 py-1.5 rounded-lg surface-card border text-[10px] font-extrabold text-sub">Edit</button><button type="button" onclick="protocolCancel('${room.id}', '${p.id}')" class="tap px-2.5 py-1.5 rounded-lg text-rose-500 text-[10px] font-extrabold">Cancel</button></div></div>` : ''; return `<div class="surface-subtle border ${overdue ? 'border-violet-500/50' : 'border-indigo-500/30'} rounded-xl px-3 py-2 space-y-1.5">${flagBannerHTML}<div class="flex items-center justify-between gap-2"><p class="text-xs font-extrabold text-main"><i class="ph-bold ph-flask-conical text-indigo-500 mr-1"></i>${escapeHTML(p.analyte)}+ ${escapeHTML(String(p.level))}</p><span class="text-[10px] font-extrabold ${overdue ? 'text-violet-600' : 'text-dim'}"><span data-protocol-text="${room.id}:${p.id}">${p.nextDue ? formatCountdown(p.nextDue - sheetNow) : ''}</span> • ${statusText}</span></div><div class="flex flex-wrap items-center gap-1.5"><button type="button" onclick="protocolToggleCallMD('${room.id}', '${p.id}')" class="tap px-2 py-1.5 rounded-lg border text-[10px] font-extrabold ${p.callMDDone ? 'bg-emerald-600 text-white border-emerald-600' : p.callMDRequired ? 'bg-amber-500/15 text-amber-600 border-amber-500/40' : 'surface-card text-sub'}"><i class="ph-bold ${p.callMDDone ? 'ph-check' : 'ph-phone'} mr-1"></i>${p.callMDRequired ? (p.callMDDone ? 'MD Called' : 'Call MD') : 'No MD Req'}</button>${p.status === 'doses-pending' ? `<button type="button" onclick="protocolDoseGiven('${room.id}', '${p.id}')" class="tap px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-[10px] font-extrabold">Dose Given</button>` : ''}${p.status === 'awaiting-recheck' ? `<button type="button" onclick="protocolRecheckDone('${room.id}', '${p.id}')" class="tap px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Recheck Done</button>` : ''}<button type="button" onclick="protocolSnooze('${room.id}', '${p.id}')" class="tap px-2 py-1.5 rounded-lg surface-card border text-[10px] font-extrabold text-sub">Snooze +15m</button><button type="button" onclick="protocolCancel('${room.id}', '${p.id}')" class="tap px-2 py-1.5 rounded-lg text-rose-500 text-[10px] font-extrabold">Cancel</button></div></div>`; }).join('') : '<p class="text-[11px] font-semibold text-dim">No active electrolyte protocols.</p>';
+            const protocolsSectionHTML = `<div><div class="flex items-center justify-between mb-2"><span class="text-[10px] font-extrabold uppercase tracking-widest text-dim">Electrolyte Protocols</span><button type="button" onclick="openProtocolModal('${room.id}')" class="tap px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white text-[10px] font-extrabold flex items-center gap-1"><i class="ph-bold ph-flask-conical"></i>Electrolyte Protocol</button></div><div class="space-y-1.5">${protocolsListHTML}</div></div>`;
 
             document.getElementById('sheet-body').innerHTML = `
                 <!-- Quick Note + Snippets -->
@@ -2436,6 +3308,10 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                         ${hasTimer ? `<button type="button" onclick="setRoomTimer('${room.id}', null, '')" class="tap px-3 py-2 rounded-xl bg-rose-500/12 text-rose-500 border border-rose-500/25 font-extrabold text-xs">Clear</button>` : ''}
                     </form>
                 </div>
+
+                ${customTasksSectionHTML}
+
+                ${protocolsSectionHTML}
 
                 <!-- Shift Requirements Full List -->
                 <div class="space-y-1.5">
@@ -2574,7 +3450,9 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 timerEnd: null,
                 timerLabel: '',
                 timerAlerted: false,
-                tasks: createDefaultTasks()
+                tasks: createDefaultTasks(),
+                customTasks: [],
+                protocols: []
             });
 
             saveState();
@@ -2617,6 +3495,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 r.timerLabel = '';
                 r.timerAlerted = false;
                 r.note = '';
+                r.protocols = [];
             });
             saveState();
             renderAll();
