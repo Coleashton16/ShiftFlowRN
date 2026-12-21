@@ -174,6 +174,23 @@
             opacity: 0.45;
             transform: scale(0.98);
         }
+        .vitals-longpress {
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .ai-mic-recording {
+            background-color: #e11d48 !important;
+            color: #ffffff !important;
+            animation: softPulse 1s ease-in-out infinite;
+        }
+        .handoff-longpress {
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
         /* Mobile 320px, touch, focus, theme, spacing & keyboard fixes */
         button, .tap { min-height: 44px; }
         button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #14b8a6; outline-offset: 2px; }
@@ -669,6 +686,118 @@
                     <i class="ph-bold ph-sign-out text-base"></i>
                     <span>Discharge / Clear Room</span>
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL 2B: VITALS ENTRY (LONG-PRESS VS ON CARD)
+         ========================================================= -->
+    <div id="vitals-modal" onclick="if(event.target===this)closeVitalsModal()" class="hidden fixed inset-0 z-[55] bg-slate-950/65 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-3">
+        <div class="animate-sheet surface-card border w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 pt-3 shadow-2xl max-h-[88dvh] scroll-area" style="padding-bottom: calc(var(--safe-bottom) + 12px);">
+            <div class="w-10 h-1 bg-slate-400/40 rounded-full mx-auto shrink-0 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-1">
+                <div>
+                    <h3 id="vitals-modal-title" class="text-base font-extrabold text-main flex items-center gap-2"><i class="ph-bold ph-heartbeat text-teal-600"></i>Vitals</h3>
+                    <p id="vitals-modal-subtitle" class="text-[11px] text-sub font-medium mt-0.5">BP, HR, RR, Temp, SpO2, Pain • Zero PHI</p>
+                    <p id="vitals-timestamp" class="text-[11px] font-extrabold text-teal-600 mt-0.5">Not entered yet</p>
+                </div>
+                <button type="button" onclick="closeVitalsModal()" aria-label="Close vitals" class="tap w-8 h-8 rounded-full surface-subtle border text-sub flex items-center justify-center shrink-0"><i class="ph-bold ph-x text-sm"></i></button>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 mt-3">
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">BP</span><input type="text" id="vitals-bp" inputmode="text" maxlength="10" placeholder="120/76" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-teal-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">HR</span><input type="number" id="vitals-hr" inputmode="numeric" maxlength="4" placeholder="72" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-teal-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">RR</span><input type="number" id="vitals-rr" inputmode="numeric" maxlength="3" placeholder="16" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-teal-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">Temp</span><input type="number" id="vitals-temp" inputmode="decimal" maxlength="6" placeholder="98.6" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-teal-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">SpO2</span><input type="number" id="vitals-spo2" inputmode="numeric" maxlength="3" placeholder="98" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-teal-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">Pain 0-10</span><input type="number" id="vitals-pain" inputmode="numeric" min="0" max="10" maxlength="2" placeholder="0" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-teal-500 outline-none"></label>
+            </div>
+            <button type="button" onclick="openAIChartModal(vitalsModalRoomId, vitalsModalBlock)" class="tap w-full mt-3 py-3 rounded-2xl font-extrabold text-sm text-white bg-indigo-600 shadow-md flex items-center justify-center gap-2"><i class="ph-bold ph-microphone"></i><i class="ph-bold ph-sparkle"></i>AI Dictate Vitals</button>
+            <div class="flex gap-2 pt-4">
+                <button type="button" onclick="clearVitals()" class="tap px-3 py-3.5 rounded-2xl font-bold text-sm text-rose-500 surface-subtle border">Clear</button>
+                <button type="button" onclick="closeVitalsModal()" class="tap flex-1 py-3.5 rounded-2xl font-bold text-sm text-sub surface-subtle border">Cancel</button>
+                <button type="button" onclick="saveVitals()" class="tap flex-1 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-teal-600 shadow-md">Save Vitals</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL 2C: AI CHARTING ASSISTANT (SPEAK VITALS -> FIELDS)
+         ========================================================= -->
+    <div id="ai-chart-modal" onclick="if(event.target===this)closeAIChartModal()" class="hidden fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-3">
+        <div class="animate-sheet surface-card border w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 pt-3 shadow-2xl max-h-[88dvh] scroll-area" style="padding-bottom: calc(var(--safe-bottom) + 12px);">
+            <div class="w-10 h-1 bg-slate-400/40 rounded-full mx-auto shrink-0 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-1">
+                <div>
+                    <h3 id="ai-chart-title" class="text-base font-extrabold text-main flex items-center gap-2"><i class="ph-bold ph-sparkle text-indigo-500"></i>AI Chart</h3>
+                    <p class="text-[11px] text-sub font-medium mt-0.5">Speak vitals or a note/change — AI routes it, you review &amp; save • Zero PHI</p>
+                    <p id="ai-chart-timestamp" class="text-[11px] font-extrabold text-indigo-600 mt-0.5">Not entered yet</p>
+                </div>
+                <button type="button" onclick="closeAIChartModal()" aria-label="Close AI chart" class="tap w-8 h-8 rounded-full surface-subtle border text-sub flex items-center justify-center shrink-0"><i class="ph-bold ph-x text-sm"></i></button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 mt-3">
+                <button type="button" id="ai-chart-block-1" onclick="setAIChartBlock(1)" class="tap py-2 rounded-xl border text-xs font-extrabold bg-indigo-600 text-white border-indigo-600">0800</button>
+                <button type="button" id="ai-chart-block-2" onclick="setAIChartBlock(2)" class="tap py-2 rounded-xl border text-xs font-extrabold surface-subtle text-sub">1200</button>
+                <button type="button" id="ai-chart-block-3" onclick="setAIChartBlock(3)" class="tap py-2 rounded-xl border text-xs font-extrabold surface-subtle text-sub">1600</button>
+            </div>
+            <label for="ai-chart-transcript" class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mt-3 mb-1">Dictation / Typed Vitals or Note</label>
+            <textarea id="ai-chart-transcript" rows="3" maxlength="800" placeholder="Speak or type vitals, or a note/change: BP 120 over 76, HR 72... or note: tolerated well, ambulated..." class="w-full text-base font-medium px-3.5 py-2.5 rounded-2xl surface-subtle border text-main placeholder-slate-400 focus:border-indigo-500 outline-none resize-none"></textarea>
+            <div class="flex items-center gap-2 mt-2">
+                <button type="button" id="ai-chart-mic-btn" onclick="toggleAIChartMic()" class="tap flex-1 py-3 rounded-2xl font-extrabold text-xs bg-rose-500/12 text-rose-500 border border-rose-500/30 flex items-center justify-center gap-1.5"><i id="ai-chart-mic-icon" class="ph-bold ph-microphone text-base"></i><span id="ai-chart-mic-label">Tap to Speak</span></button>
+                <button type="button" onclick="parseAIChartVitals()" class="tap flex-1 py-3 rounded-2xl font-extrabold text-xs text-white bg-indigo-600 shadow-md flex items-center justify-center gap-1.5"><i class="ph-bold ph-sparkle text-base"></i><span>Parse with AI</span></button>
+            </div>
+            <p id="ai-chart-status" class="text-[11px] font-bold text-sub mt-2">Tap mic and speak vitals, or type them.</p>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+                <button type="button" onclick="setAIChartExample('BP 120 over 76, heart rate 72, RR 16, temp 98.6, SpO2 98, pain 3')" class="tap px-2.5 py-1.5 rounded-full surface-card border text-[10px] font-bold text-sub">Example 1</button>
+                <button type="button" onclick="setAIChartExample('Vitals: 118/74, pulse 68, respirations 14, temperature 98.2, oxygen 97, pain 0')" class="tap px-2.5 py-1.5 rounded-full surface-card border text-[10px] font-bold text-sub">Example 2</button>
+            </div>
+            <label for="ai-chart-note" class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mt-3 mb-1">Note / Change (AI detected)</label>
+            <input type="text" id="ai-chart-note" maxlength="90" placeholder="e.g. tolerated well, ambulated" class="w-full text-base font-semibold px-3.5 py-2.5 rounded-2xl surface-subtle border text-main placeholder-slate-400 focus:border-indigo-500 outline-none">
+            <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mt-3 mb-1">Review Filled Fields</span>
+            <div class="grid grid-cols-2 gap-2.5">
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">BP</span><input type="text" id="ai-chart-bp" inputmode="text" maxlength="10" placeholder="120/76" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-indigo-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">HR</span><input type="number" id="ai-chart-hr" inputmode="numeric" maxlength="4" placeholder="72" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-indigo-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">RR</span><input type="number" id="ai-chart-rr" inputmode="numeric" maxlength="3" placeholder="16" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-indigo-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">Temp</span><input type="number" id="ai-chart-temp" inputmode="decimal" maxlength="6" placeholder="98.6" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-indigo-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">SpO2</span><input type="number" id="ai-chart-spo2" inputmode="numeric" maxlength="3" placeholder="98" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-indigo-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">Pain 0-10</span><input type="number" id="ai-chart-pain" inputmode="numeric" min="0" max="10" maxlength="2" placeholder="0" class="w-full text-base font-semibold px-3 py-2.5 rounded-xl surface-subtle border text-main focus:border-indigo-500 outline-none"></label>
+            </div>
+            <div class="flex gap-2 pt-4">
+                <button type="button" onclick="closeAIChartModal()" class="tap flex-1 py-3.5 rounded-2xl font-bold text-sm text-sub surface-subtle border">Cancel</button>
+                <button type="button" onclick="saveAIChartVitals()" class="tap flex-1 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-indigo-600 shadow-md">Save Vitals</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL 2D: END-OF-SHIFT SUMMARY (LONG-PRESS HANDOFF)
+         ========================================================= -->
+    <div id="shift-summary-modal" onclick="if(event.target===this)closeShiftSummaryModal()" class="hidden fixed inset-0 z-[62] bg-slate-950/65 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-3">
+        <div class="animate-sheet surface-card border w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 pt-3 shadow-2xl max-h-[88dvh] scroll-area" style="padding-bottom: calc(var(--safe-bottom) + 12px);">
+            <div class="w-10 h-1 bg-slate-400/40 rounded-full mx-auto shrink-0 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-1">
+                <div>
+                    <h3 id="shift-summary-title" class="text-base font-extrabold text-main flex items-center gap-2"><i class="ph-bold ph-file-text text-indigo-500"></i>End-of-Shift Summary</h3>
+                    <p class="text-[11px] text-sub font-medium mt-0.5">AI reviews notes, vitals &amp; protocols • Locked until activated • Zero PHI</p>
+                    <p id="shift-summary-timestamp" class="text-[11px] font-extrabold text-indigo-600 mt-0.5">No summary saved yet</p>
+                </div>
+                <button type="button" onclick="closeShiftSummaryModal()" aria-label="Close summary" class="tap w-8 h-8 rounded-full surface-subtle border text-sub flex items-center justify-center shrink-0"><i class="ph-bold ph-x text-sm"></i></button>
+            </div>
+            <p id="shift-summary-status" class="text-[11px] font-bold text-sub mt-2">Locked — tap Activate to view. Saving satisfies Handoff.</p>
+            <div id="shift-summary-locked" class="surface-subtle border rounded-2xl p-4 mt-3 text-center space-y-3">
+                <i class="ph-bold ph-lock-key text-3xl text-indigo-500"></i>
+                <p class="text-xs font-bold text-sub leading-relaxed">Summary is only viewable when activated.<br>It lives in this chart and satisfies Handoff when saved.</p>
+                <button type="button" onclick="toggleShiftSummaryReveal()" class="tap w-full py-3 rounded-2xl font-extrabold text-xs text-white bg-indigo-600 shadow-md">Activate &amp; View</button>
+            </div>
+            <label for="shift-summary-text" class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mt-3 mb-1">Nursing Note (review &amp; edit before saving)</label>
+            <textarea id="shift-summary-text" rows="8" maxlength="2000" readonly class="hidden w-full text-base font-medium px-3.5 py-2.5 rounded-2xl surface-subtle border text-main placeholder-slate-400 focus:border-indigo-500 outline-none resize-none"></textarea>
+            <div class="flex gap-2 mt-3">
+                <button type="button" onclick="generateShiftSummary()" class="tap flex-1 py-3 rounded-2xl font-extrabold text-xs text-white bg-indigo-600 shadow-md flex items-center justify-center gap-1.5"><i class="ph-bold ph-sparkle"></i>Generate with AI</button>
+                <button type="button" onclick="copyShiftSummary()" class="tap px-3 py-3 rounded-2xl font-extrabold text-xs text-sub surface-subtle border">Copy</button>
+            </div>
+            <div class="flex gap-2 pt-3">
+                <button type="button" onclick="closeShiftSummaryModal()" class="tap flex-1 py-3.5 rounded-2xl font-bold text-sm text-sub surface-subtle border">Close</button>
+                <button type="button" onclick="saveShiftSummary()" class="tap flex-1 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-teal-600 shadow-md">Save &amp; Satisfy Handoff</button>
             </div>
         </div>
     </div>
@@ -1793,6 +1922,562 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             } catch (e) { return []; }
         }
 
+        let vitalsLongPressTimer = null;
+        let vitalsLongPressFired = false;
+        let vitalsModalRoomId = null;
+        let vitalsModalBlock = 1;
+        let handoffLongPressTimer = null;
+        let handoffLongPressFired = false;
+        let shiftSummaryRoomId = null;
+        let shiftSummaryRevealed = false;
+        let isGeneratingShiftSummary = false;
+        const SHIFT_SUMMARY_SYSTEM_PROMPT = 'You are a clinical documentation assistant for RNs. Write a succinct, clear, LEGAL end-of-shift nursing note using ONLY the facts provided. Rules: Zero PHI (room number only, no names/MRN/DOB/dates of care), no diagnosis, no prescribing, no dose calculations, no invented vitals/labs/interventions, no orders. If a fact is missing, write "not documented". Use military time. Structure with short headings: Assessment, Interventions Completed, Response, Pending / Handoff. Keep under 180 words. End with: Verify in EHR/MAR before signing.';
+
+        function normalizeShiftSummary(raw) {
+            try {
+                if (!raw || typeof raw !== 'object') return { text: '', createdAt: null };
+                return { text: String(raw.text || '').slice(0, 2000), createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : null };
+            } catch (e) { return { text: '', createdAt: null }; }
+        }
+
+        function normalizeCompletedProtocols(list) {
+            try {
+                if (!Array.isArray(list)) return [];
+                const now = Date.now();
+                return list.slice(0, 8).map((p, i) => {
+                    if (!p || typeof p !== 'object') return null;
+                    return { id: String(p.id || ('proto-done-' + now + '-' + i)), analyte: String(p.analyte || 'Other').slice(0, 10), level: String(p.level != null ? p.level : '').slice(0, 10), dosesTotal: Math.min(4, Math.max(0, parseInt(p.dosesTotal, 10) || 0)), dosesRemaining: 0, status: 'complete', createdAt: typeof p.createdAt === 'number' ? p.createdAt : now, completedAt: typeof p.completedAt === 'number' ? p.completedAt : now };
+                }).filter(p => p && p.analyte);
+            } catch (e) { return []; }
+        }
+
+        function getShiftSummary(room) {
+            try { return normalizeShiftSummary(room && room.shiftSummary); } catch (e) { return { text: '', createdAt: null }; }
+        }
+
+        function buildShiftSummaryContext(room) {
+            try {
+                const lines = [];
+                lines.push('Room: ' + room.number);
+                lines.push('Shift: ' + (state.shiftMode === 'day' ? 'Day 0700-1900' : 'Night 1900-0700'));
+                lines.push('Tags: ' + (room.tags && room.tags.length ? room.tags.join(', ') : 'none'));
+                const segs = getNoteSegments(room);
+                lines.push('Notes: ' + (segs.length ? segs.join(' | ') : 'none documented'));
+                [1, 2, 3].forEach(b => { const v = getBlockVitals(room, b); const s = formatVitalsSummary(v); lines.push('Vitals block ' + b + ' (' + ((SHIFT_TIMES[state.shiftMode] || [])[b - 1] || '') + '): ' + (s ? s + ' [' + formatVitalsTimestamp(v) + ']' : 'not documented')); });
+                const doneKeys = CORE_TASK_KEYS.filter(k => room.tasks && room.tasks[k]);
+                lines.push('Completed milestones: ' + (doneKeys.length ? doneKeys.join(', ') : 'none'));
+                const active = (Array.isArray(room.protocols) ? room.protocols : []).filter(p => p.status !== 'complete');
+                lines.push('Active electrolyte protocols: ' + (active.length ? active.map(p => p.analyte + '+ level ' + p.level + ' status ' + p.status + ' dosesRemaining ' + p.dosesRemaining + '/' + p.dosesTotal).join(' | ') : 'none'));
+                const completed = Array.isArray(room.completedProtocols) ? room.completedProtocols : [];
+                lines.push('Completed electrolyte protocols: ' + (completed.length ? completed.map(p => p.analyte + '+ level ' + p.level + ' completed').join(' | ') : 'none'));
+                const customs = Array.isArray(room.customTasks) ? room.customTasks : [];
+                lines.push('Recurring tasks: ' + (customs.length ? customs.map(t => t.label + ' q' + t.intervalMinutes + 'm').join(' | ') : 'none'));
+                lines.push('Active timer: ' + (room.timerEnd ? (room.timerLabel || 'timer') + ' due ' + new Date(room.timerEnd).toLocaleTimeString() : 'none'));
+                return lines.join('\n');
+            } catch (e) { return 'Room: ' + (room && room.number || ''); }
+        }
+
+        function buildLocalShiftSummary(room) {
+            try {
+                const segs = getNoteSegments(room);
+                const vitalsLines = [1, 2, 3].map(b => { const v = getBlockVitals(room, b); const s = formatVitalsSummary(v); return ((SHIFT_TIMES[state.shiftMode] || [])[b - 1] || '') + ': ' + (s ? s : 'not documented'); }).join(' | ');
+                const done = CORE_TASK_KEYS.filter(k => room.tasks && room.tasks[k]);
+                const completed = Array.isArray(room.completedProtocols) ? room.completedProtocols : [];
+                const active = (Array.isArray(room.protocols) ? room.protocols : []).filter(p => p.status !== 'complete');
+                return 'End-of-Shift Summary — Rm ' + room.number + ' (' + (state.shiftMode === 'day' ? 'Day' : 'Night') + ')\n\nAssessment: Vitals — ' + vitalsLines + '. Notes: ' + (segs.length ? segs.join(' | ') : 'not documented') + '.\n\nInterventions Completed: ' + (done.length ? done.join(', ') : 'none documented') + (completed.length ? '. Electrolyte protocols completed: ' + completed.map(p => p.analyte + '+ ' + p.level).join(', ') : '') + '.\n\nPending / Handoff: ' + (active.length ? 'Active protocols: ' + active.map(p => p.analyte + '+ ' + p.level + ' (' + p.status + ')').join(', ') + '. ' : '') + 'Remaining milestones: ' + CORE_TASK_KEYS.filter(k => !(room.tasks && room.tasks[k])).join(', ') + '.\n\nVerify in EHR/MAR before signing. De-identified — room number only.';
+            } catch (e) { return 'End-of-Shift Summary — Rm ' + (room && room.number || '') + '\n\nVerify in EHR/MAR before signing.'; }
+        }
+
+        function startHandoffLongPress(e, roomId) {
+            handoffLongPressFired = false;
+            if (handoffLongPressTimer) clearTimeout(handoffLongPressTimer);
+            handoffLongPressTimer = setTimeout(() => { handoffLongPressFired = true; handoffLongPressTimer = null; try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) {} openShiftSummaryModal(roomId); }, 600);
+        }
+
+        function cancelHandoffLongPress() {
+            if (handoffLongPressTimer) { clearTimeout(handoffLongPressTimer); handoffLongPressTimer = null; }
+        }
+
+        function updateShiftSummaryUI() {
+            try {
+                const room = state.rooms.find(r => r.id === shiftSummaryRoomId);
+                const ss = getShiftSummary(room);
+                const ta = document.getElementById('shift-summary-text');
+                const locked = document.getElementById('shift-summary-locked');
+                const tsEl = document.getElementById('shift-summary-timestamp');
+                const statusEl = document.getElementById('shift-summary-status');
+                const titleEl = document.getElementById('shift-summary-title');
+                if (titleEl && room) titleEl.innerHTML = '<i class="ph-bold ph-file-text text-indigo-500"></i>End-of-Shift Summary — Rm ' + escapeHTML(room.number);
+                if (tsEl) tsEl.textContent = ss.createdAt ? 'Saved ' + new Date(ss.createdAt).toLocaleString() : 'No summary saved yet';
+                if (ta) { ta.value = ss.text || ''; ta.readOnly = !shiftSummaryRevealed; ta.classList.toggle('hidden', !shiftSummaryRevealed); }
+                if (locked) locked.classList.toggle('hidden', shiftSummaryRevealed);
+                if (statusEl) statusEl.textContent = !ss.text ? 'Tap Generate with AI to review notes, vitals & protocols.' : (shiftSummaryRevealed ? 'Summary activated — review, edit if needed, then Save.' : 'Locked — tap Activate to view. Saving satisfies Handoff.');
+            } catch (e) {}
+        }
+
+        function openShiftSummaryModal(roomId) {
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room) return;
+            shiftSummaryRoomId = roomId;
+            shiftSummaryRevealed = false;
+            updateShiftSummaryUI();
+            document.getElementById('shift-summary-modal').classList.remove('hidden');
+            haptic(10);
+        }
+
+        function closeShiftSummaryModal() {
+            const m = document.getElementById('shift-summary-modal');
+            if (m) m.classList.add('hidden');
+            shiftSummaryRoomId = null;
+            shiftSummaryRevealed = false;
+        }
+
+        function toggleShiftSummaryReveal() {
+            const room = state.rooms.find(r => r.id === shiftSummaryRoomId);
+            const ss = getShiftSummary(room);
+            if (!ss.text) { showToast('Generate a summary first'); return; }
+            shiftSummaryRevealed = !shiftSummaryRevealed;
+            updateShiftSummaryUI();
+            haptic(8);
+        }
+
+        async function generateShiftSummary() {
+            if (!shiftSummaryRoomId || isGeneratingShiftSummary) return;
+            const room = state.rooms.find(r => r.id === shiftSummaryRoomId);
+            if (!room) return;
+            const statusEl = document.getElementById('shift-summary-status');
+            isGeneratingShiftSummary = true;
+            if (statusEl) statusEl.textContent = 'AI reviewing notes, vitals & protocols...';
+            const context = buildShiftSummaryContext(room);
+            let text = '';
+            try {
+                if (typeof window.callOpenRouter === 'function') {
+                    const raw = await window.callOpenRouter([{ role: 'system', content: SHIFT_SUMMARY_SYSTEM_PROMPT }, { role: 'user', content: context }], { title: 'ShiftFlow RN End-of-Shift Summary', temperature: 0.1, maxTokens: 800 });
+                    text = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+                }
+            } catch (e) {}
+            if (!text) text = buildLocalShiftSummary(room);
+            shiftSummaryRevealed = true;
+            const ta = document.getElementById('shift-summary-text');
+            if (ta) ta.value = text;
+            updateShiftSummaryUI();
+            if (statusEl) statusEl.textContent = 'Generated — review before saving. Saving satisfies Handoff.';
+            isGeneratingShiftSummary = false;
+            haptic(10);
+        }
+
+        function saveShiftSummary() {
+            if (!shiftSummaryRoomId) return;
+            const room = state.rooms.find(r => r.id === shiftSummaryRoomId);
+            if (!room) return;
+            const ta = document.getElementById('shift-summary-text');
+            const text = ta ? String(ta.value).trim().slice(0, 2000) : '';
+            if (!text) { showToast('Generate or enter a summary first'); return; }
+            room.shiftSummary = { text: text, createdAt: Date.now() };
+            if (!room.tasks) room.tasks = createDefaultTasks();
+            room.tasks.handoff = true;
+            const savedId = room.id;
+            saveState(); closeShiftSummaryModal(); renderAll();
+            if (activeSheetRoomId === savedId) renderRoomSheet(savedId);
+            haptic(12); showToast('Summary saved — Handoff satisfied: Rm ' + room.number);
+        }
+
+        function copyShiftSummary() {
+            const ta = document.getElementById('shift-summary-text');
+            const text = ta ? String(ta.value).trim() : '';
+            if (!text) { showToast('No summary to copy'); return; }
+            try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(() => showToast('Summary copied')).catch(() => showToast('Copy failed')); } else showToast('Copy not available'); } catch (e) { showToast('Copy failed'); }
+            haptic(8);
+        }
+
+        function normalizeVitals(raw) {
+            const empty = () => ({ bp: '', hr: '', rr: '', temp: '', spo2: '', pain: '', ts: null });
+            const clean = (v) => String(v == null ? '' : v).trim().slice(0, 10);
+            const normOne = (o) => {
+                if (!o || typeof o !== 'object') return empty();
+                return { bp: clean(o.bp), hr: clean(o.hr), rr: clean(o.rr), temp: clean(o.temp), spo2: clean(o.spo2), pain: clean(o.pain), ts: typeof o.ts === 'number' ? o.ts : null };
+            };
+            try {
+                if (!raw || typeof raw !== 'object') return { v1: empty(), v2: empty(), v3: empty() };
+                if (raw.v1 || raw.v2 || raw.v3) return { v1: normOne(raw.v1), v2: normOne(raw.v2), v3: normOne(raw.v3) };
+                if (raw.bp || raw.hr || raw.rr || raw.temp || raw.spo2 || raw.pain) return { v1: normOne(raw), v2: empty(), v3: empty() };
+                return { v1: empty(), v2: empty(), v3: empty() };
+            } catch (e) { return { v1: empty(), v2: empty(), v3: empty() }; }
+        }
+
+        function getBlockVitals(room, blockNum) {
+            try {
+                const v = normalizeVitals(room && room.vitals);
+                return v['v' + blockNum] || v.v1;
+            } catch (e) { return { bp: '', hr: '', rr: '', temp: '', spo2: '', pain: '', ts: null }; }
+        }
+
+        function formatVitalsSummary(v) {
+            try {
+                if (!v) return '';
+                const parts = [];
+                if (v.bp) parts.push('BP ' + v.bp);
+                if (v.hr) parts.push('HR ' + v.hr);
+                if (v.rr) parts.push('RR ' + v.rr);
+                if (v.temp) parts.push('T ' + v.temp);
+                if (v.spo2) parts.push('SpO2 ' + v.spo2);
+                if (v.pain) parts.push('Pain ' + v.pain);
+                return parts.join(' • ');
+            } catch (e) { return ''; }
+        }
+
+        function formatVitalsTimestamp(v) {
+            try {
+                if (!v || typeof v.ts !== 'number' || !v.ts) return 'Not entered yet';
+                const d = new Date(v.ts);
+                const hh = String(d.getHours()).padStart(2, '0');
+                const mm = String(d.getMinutes()).padStart(2, '0');
+                return 'Entered ' + hh + ':' + mm;
+            } catch (e) { return 'Not entered yet'; }
+        }
+
+        function updateVitalsTimestampUI(room, blockNum) {
+            try {
+                const v = getBlockVitals(room, blockNum);
+                const txt = formatVitalsTimestamp(v);
+                const vt = document.getElementById('vitals-timestamp');
+                if (vt) vt.textContent = txt;
+                const at = document.getElementById('ai-chart-timestamp');
+                if (at) at.textContent = txt;
+            } catch (e) {}
+        }
+
+        function startVitalsLongPress(e, roomId, blockNum) {
+            vitalsLongPressFired = false;
+            if (vitalsLongPressTimer) clearTimeout(vitalsLongPressTimer);
+            vitalsLongPressTimer = setTimeout(() => {
+                vitalsLongPressFired = true;
+                vitalsLongPressTimer = null;
+                try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) {}
+                openVitalsModal(roomId, blockNum);
+            }, 600);
+        }
+
+        function cancelVitalsLongPress() {
+            if (vitalsLongPressTimer) { clearTimeout(vitalsLongPressTimer); vitalsLongPressTimer = null; }
+        }
+
+        function openVitalsModal(roomId, blockNum) {
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room) return;
+            vitalsModalRoomId = roomId;
+            vitalsModalBlock = blockNum;
+            const times = SHIFT_TIMES[state.shiftMode] || ['0800', '1200', '1600'];
+            const title = document.getElementById('vitals-modal-title');
+            if (title) title.innerHTML = '<i class="ph-bold ph-heartbeat text-teal-600"></i>Vitals — Rm ' + escapeHTML(room.number) + ' • ' + (times[blockNum - 1] || '');
+            const v = getBlockVitals(room, blockNum);
+            const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+            setVal('vitals-bp', v.bp); setVal('vitals-hr', v.hr); setVal('vitals-rr', v.rr);
+            setVal('vitals-temp', v.temp); setVal('vitals-spo2', v.spo2); setVal('vitals-pain', v.pain);
+            updateVitalsTimestampUI(room, blockNum);
+            document.getElementById('vitals-modal').classList.remove('hidden');
+            haptic(10);
+            setTimeout(() => { const el = document.getElementById('vitals-bp'); if (el) el.focus(); }, 80);
+        }
+
+        function closeVitalsModal() {
+            const m = document.getElementById('vitals-modal');
+            if (m) m.classList.add('hidden');
+            vitalsModalRoomId = null;
+        }
+
+        function saveVitals() {
+            if (!vitalsModalRoomId) return;
+            const room = state.rooms.find(r => r.id === vitalsModalRoomId);
+            if (!room) return;
+            const getVal = (id) => { const el = document.getElementById(id); return el ? String(el.value).trim().slice(0, 10) : ''; };
+            const entry = { bp: getVal('vitals-bp'), hr: getVal('vitals-hr'), rr: getVal('vitals-rr'), temp: getVal('vitals-temp'), spo2: getVal('vitals-spo2'), pain: getVal('vitals-pain'), ts: Date.now() };
+            if (!entry.bp && !entry.hr && !entry.rr && !entry.temp && !entry.spo2 && !entry.pain) { showToast('Enter at least one vital'); return; }
+            room.vitals = normalizeVitals(room.vitals);
+            room.vitals['v' + vitalsModalBlock] = entry;
+            if (!room.tasks) room.tasks = createDefaultTasks();
+            room.tasks['v' + vitalsModalBlock] = true;
+            const savedRoomId = room.id;
+            saveState(); closeVitalsModal(); renderAll();
+            if (activeSheetRoomId === savedRoomId) renderRoomSheet(savedRoomId);
+            haptic(12); showToast('Vitals saved: Rm ' + room.number);
+        }
+
+        function clearVitals() {
+            if (!vitalsModalRoomId) return;
+            const room = state.rooms.find(r => r.id === vitalsModalRoomId);
+            if (!room) return;
+            room.vitals = normalizeVitals(room.vitals);
+            room.vitals['v' + vitalsModalBlock] = { bp: '', hr: '', rr: '', temp: '', spo2: '', pain: '', ts: null };
+            const savedRoomId = room.id;
+            saveState(); closeVitalsModal(); renderAll();
+            if (activeSheetRoomId === savedRoomId) renderRoomSheet(savedRoomId);
+            haptic(8); showToast('Vitals cleared');
+        }
+
+        let aiChartRoomId = null;
+        let aiChartBlock = 1;
+        let aiChartRecognition = null;
+        let aiChartListening = false;
+        let aiChartMicWanted = false;
+        let aiChartFinalTranscript = '';
+        let aiChartRestartTimer = null;
+        let aiChartStarting = false;
+        const AI_CHART_SYSTEM_PROMPT = 'You are a clinical charting assistant for RNs. Decide if the user text contains vitals, a clinical note/change, or both. Extract ONLY what is explicitly stated. Respond ONLY with valid JSON, no markdown fences, no commentary, with this exact schema: {"intent":"vitals|note|both","bp":"120/76","hr":"72","rr":"16","temp":"98.6","spo2":"98","pain":"3","note":""}. Use empty string for any vital not stated and empty note if no note/change stated. Never invent or guess values. BP must be systolic/diastolic like 120/76. Numbers only as strings, no units, no labels. Note: short de-identified clinical note or change only (max 90 chars), e.g. "tolerated well, ambulated" or "K+ recheck paged MD". If text is only a note/change with no numbers, set intent note and all vitals empty. If only vitals, set intent vitals and note empty.';
+
+        function fillAIChartPreview(v) {
+            const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+            setVal('ai-chart-bp', v && v.bp); setVal('ai-chart-hr', v && v.hr); setVal('ai-chart-rr', v && v.rr); setVal('ai-chart-temp', v && v.temp); setVal('ai-chart-spo2', v && v.spo2); setVal('ai-chart-pain', v && v.pain); setVal('ai-chart-note', v && v.note);
+        }
+
+        function updateAIChartBlockUI() {
+            try {
+                const times = SHIFT_TIMES[state.shiftMode] || ['0800', '1200', '1600'];
+                for (let i = 1; i <= 3; i++) {
+                    const btn = document.getElementById('ai-chart-block-' + i);
+                    if (!btn) continue;
+                    btn.textContent = times[i - 1] || '';
+                    btn.className = 'tap py-2 rounded-xl border text-xs font-extrabold ' + (aiChartBlock === i ? 'bg-indigo-600 text-white border-indigo-600' : 'surface-subtle text-sub');
+                }
+                if (aiChartRoomId) {
+                    const room = state.rooms.find(r => r.id === aiChartRoomId);
+                    if (room) { fillAIChartPreview(getBlockVitals(room, aiChartBlock)); updateVitalsTimestampUI(room, aiChartBlock); }
+                }
+            } catch (e) {}
+        }
+
+        function setAIChartBlock(b) {
+            aiChartBlock = b;
+            updateAIChartBlockUI();
+            haptic(8);
+        }
+
+        function setAIChartExample(text) {
+            const ta = document.getElementById('ai-chart-transcript');
+            if (ta) ta.value = text;
+            haptic(8);
+        }
+
+        function openAIChartModal(roomId, blockNum) {
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room) return;
+            aiChartRoomId = roomId;
+            let b = parseInt(blockNum, 10);
+            if (!b || b < 1 || b > 3) { const a = getActiveBlockIndex(); b = (a >= 1 && a <= 3) ? a : 1; }
+            aiChartBlock = b;
+            const title = document.getElementById('ai-chart-title');
+            if (title) title.innerHTML = '<i class="ph-bold ph-sparkle text-indigo-500"></i>AI Chart — Rm ' + escapeHTML(room.number);
+            const statusEl = document.getElementById('ai-chart-status');
+            if (statusEl) statusEl.textContent = 'Tap mic and speak vitals or a note/change, or type them. AI routes to fields/note — review before saving.';
+            const ta = document.getElementById('ai-chart-transcript');
+            if (ta) ta.value = '';
+            const noteEl = document.getElementById('ai-chart-note');
+            if (noteEl) noteEl.value = '';
+            updateAIChartBlockUI();
+            updateVitalsTimestampUI(room, aiChartBlock);
+            document.getElementById('ai-chart-modal').classList.remove('hidden');
+            haptic(10);
+            setTimeout(() => { const el = document.getElementById('ai-chart-transcript'); if (el) el.focus(); }, 80);
+        }
+
+        function closeAIChartModal() {
+            stopAIChartMic();
+            const m = document.getElementById('ai-chart-modal');
+            if (m) m.classList.add('hidden');
+            aiChartRoomId = null;
+            aiChartFinalTranscript = '';
+        }
+
+        function updateAIChartMicUI() {
+            const btn = document.getElementById('ai-chart-mic-btn');
+            const label = document.getElementById('ai-chart-mic-label');
+            const icon = document.getElementById('ai-chart-mic-icon');
+            const active = aiChartMicWanted || aiChartListening;
+            if (btn) btn.classList.toggle('ai-mic-recording', active);
+            if (label) label.textContent = active ? 'Listening... Tap to Stop' : 'Tap to Speak';
+            if (icon) icon.className = active ? 'ph-fill ph-microphone text-base' : 'ph-bold ph-microphone text-base';
+        }
+
+        function stopAIChartMic() {
+            aiChartMicWanted = false;
+            if (aiChartRestartTimer) { clearTimeout(aiChartRestartTimer); aiChartRestartTimer = null; }
+            if (aiChartRecognition) { try { aiChartRecognition.onend = null; aiChartRecognition.stop(); } catch (e) { try { aiChartRecognition.abort(); } catch (_) {} } }
+            aiChartListening = false;
+            aiChartStarting = false;
+            updateAIChartMicUI();
+        }
+
+        function startAIChartRecognition() {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const statusEl = document.getElementById('ai-chart-status');
+            const ta = document.getElementById('ai-chart-transcript');
+            if (!SR) { aiChartMicWanted = false; updateAIChartMicUI(); if (statusEl) statusEl.textContent = 'Speech recognition not supported in this browser (iPhone Safari does not support it) — use Chrome/Android or type vitals instead.'; showToast('Speech not supported — type vitals'); return; }
+            if (aiChartStarting || aiChartListening) return;
+            if (!aiChartFinalTranscript && ta && ta.value.trim()) aiChartFinalTranscript = ta.value.trim() + ' ';
+            try {
+                aiChartStarting = true;
+                aiChartRecognition = new SR();
+                aiChartRecognition.lang = 'en-US';
+                aiChartRecognition.interimResults = true;
+                aiChartRecognition.continuous = true;
+                aiChartRecognition.maxAlternatives = 1;
+                aiChartRecognition.onstart = function() { aiChartStarting = false; aiChartListening = true; updateAIChartMicUI(); if (statusEl) statusEl.textContent = 'Listening... speak vitals now. Tap mic again to stop.'; };
+                aiChartRecognition.onresult = function(event) {
+                    let interim = '';
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const res = event.results[i];
+                        if (res.isFinal) aiChartFinalTranscript += res[0].transcript + ' ';
+                        else interim += res[0].transcript + ' ';
+                    }
+                    const el = document.getElementById('ai-chart-transcript');
+                    if (el) el.value = (aiChartFinalTranscript + interim).trim();
+                };
+                aiChartRecognition.onerror = function(event) {
+                    const err = event.error || 'unknown';
+                    aiChartStarting = false;
+                    if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture') {
+                        aiChartMicWanted = false;
+                        aiChartListening = false;
+                        updateAIChartMicUI();
+                        if (statusEl) statusEl.textContent = 'Mic blocked (' + err + ') — allow mic in browser settings, or type vitals.';
+                        showToast('Mic blocked — check permission');
+                        return;
+                    }
+                    if (statusEl) statusEl.textContent = err === 'no-speech' ? 'Still listening... speak vitals.' : 'Listening... (' + err + ')';
+                };
+                aiChartRecognition.onend = function() {
+                    aiChartListening = false;
+                    aiChartStarting = false;
+                    if (aiChartMicWanted) {
+                        updateAIChartMicUI();
+                        if (statusEl) statusEl.textContent = 'Still listening... speak vitals.';
+                        if (aiChartRestartTimer) clearTimeout(aiChartRestartTimer);
+                        aiChartRestartTimer = setTimeout(function() { if (aiChartMicWanted) startAIChartRecognition(); }, 350);
+                    } else {
+                        updateAIChartMicUI();
+                        if (statusEl && aiChartFinalTranscript) statusEl.textContent = 'Heard you — tap Parse with AI to fill fields.';
+                    }
+                };
+                aiChartRecognition.start();
+            } catch (e) {
+                aiChartStarting = false;
+                if (aiChartMicWanted) {
+                    if (aiChartRestartTimer) clearTimeout(aiChartRestartTimer);
+                    aiChartRestartTimer = setTimeout(function() { if (aiChartMicWanted) startAIChartRecognition(); }, 600);
+                } else {
+                    updateAIChartMicUI();
+                    if (statusEl) statusEl.textContent = 'Could not start mic — tap again, or type vitals.';
+                }
+            }
+        }
+
+        function toggleAIChartMic() {
+            if (aiChartMicWanted || aiChartListening) {
+                stopAIChartMic();
+                const statusEl = document.getElementById('ai-chart-status');
+                if (statusEl) statusEl.textContent = aiChartFinalTranscript ? 'Heard you — tap Parse with AI to fill fields.' : 'Tap to Speak';
+                return;
+            }
+            const ta = document.getElementById('ai-chart-transcript');
+            aiChartFinalTranscript = ta && ta.value.trim() ? ta.value.trim() + ' ' : '';
+            aiChartMicWanted = true;
+            updateAIChartMicUI();
+            startAIChartRecognition();
+        }
+
+        function parseVitalsLocally(text) {
+            const out = { bp: '', hr: '', rr: '', temp: '', spo2: '', pain: '', note: '', intent: '' };
+            try {
+                const raw = String(text || '').trim();
+                const t = ' ' + raw.toLowerCase() + ' ';
+                let m = t.match(/(\d{2,3})\s*(?:\/|over)\s*(\d{2,3})/);
+                if (m) out.bp = m[1] + '/' + m[2];
+                m = t.match(/(?:hr|heart rate|pulse)\D*(\d{2,3})/);
+                if (m) out.hr = m[1];
+                m = t.match(/(?:rr|respiratory rate|respirations|resp)\D*(\d{1,2})/);
+                if (m) out.rr = m[1];
+                m = t.match(/(?:temp(?:erature)?)\D*(\d{2,3}(?:\.\d+)?)/);
+                if (m) out.temp = m[1];
+                m = t.match(/(?:spo2|sp02|o2 sat\w*|oxygen sat\w*|sats?)\D*(\d{2,3})/);
+                if (m) out.spo2 = m[1];
+                m = t.match(/(?:pain)\D*(\d{1,2})/);
+                if (m) out.pain = m[1];
+                const hasVitals = Boolean(out.bp || out.hr || out.rr || out.temp || out.spo2 || out.pain);
+                let noteMatch = raw.match(/(?:note|change|update)\s*[:\-]\s*(.+)/i);
+                if (noteMatch && noteMatch[1]) out.note = noteMatch[1].trim().slice(0, 90);
+                else if (!hasVitals && raw) out.note = raw.slice(0, 90);
+                out.intent = hasVitals && out.note ? 'both' : (hasVitals ? 'vitals' : (out.note ? 'note' : ''));
+            } catch (e) {}
+            return out;
+        }
+
+        function extractAIChartPayload(rawText) {
+            const cleaned = String(rawText || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+            const startIdx = cleaned.indexOf('{');
+            const endIdx = cleaned.lastIndexOf('}');
+            if (startIdx !== -1 && endIdx > startIdx) {
+                try {
+                    const obj = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
+                    const clean = (v) => String(v == null ? '' : v).trim().slice(0, 10);
+                    let bp = clean(obj.bp);
+                    if (!bp && obj.systolic && obj.diastolic) bp = clean(obj.systolic) + '/' + clean(obj.diastolic);
+                    bp = bp.replace(/\s+over\s+/i, '/').replace(/\s+/g, '');
+                    const note = String(obj.note || '').trim().slice(0, 90);
+                    const parsed = { bp: bp, hr: clean(obj.hr || obj.heartRate || obj.pulse), rr: clean(obj.rr || obj.respiratoryRate || obj.respirations), temp: clean(obj.temp || obj.temperature), spo2: clean(obj.spo2 || obj.spO2 || obj.oxygen || obj.sat), pain: clean(obj.pain || obj.painScore), note: note, intent: String(obj.intent || '').trim().toLowerCase() };
+                    const hasVitals = Boolean(parsed.bp || parsed.hr || parsed.rr || parsed.temp || parsed.spo2 || parsed.pain);
+                    if (!parsed.intent) parsed.intent = hasVitals && note ? 'both' : (hasVitals ? 'vitals' : (note ? 'note' : ''));
+                    return parsed;
+                } catch (e) {}
+            }
+            return parseVitalsLocally(cleaned);
+        }
+
+        async function parseAIChartVitals() {
+            const ta = document.getElementById('ai-chart-transcript');
+            const statusEl = document.getElementById('ai-chart-status');
+            const text = ta ? String(ta.value).trim() : '';
+            if (!text) { showToast('Speak or type vitals or a note first'); return; }
+            if (typeof window.callOpenRouter !== 'function') { fillAIChartPreview(parseVitalsLocally(text)); if (statusEl) statusEl.textContent = 'AI unavailable — used local parsing. Review fields.'; return; }
+            try {
+                if (statusEl) statusEl.textContent = 'AI parsing vitals / note...';
+                const raw = await window.callOpenRouter([{ role: 'system', content: AI_CHART_SYSTEM_PROMPT }, { role: 'user', content: text }], { title: 'ShiftFlow RN AI Charting', temperature: 0, maxTokens: 400 });
+                const parsed = extractAIChartPayload(raw);
+                const hasVitals = Boolean(parsed.bp || parsed.hr || parsed.rr || parsed.temp || parsed.spo2 || parsed.pain);
+                const hasNote = Boolean(parsed.note);
+                if (hasVitals || hasNote) { fillAIChartPreview(parsed); if (statusEl) statusEl.textContent = hasVitals && hasNote ? 'AI detected vitals + note — review before saving.' : (hasNote ? 'AI detected a note/change — review before saving.' : 'AI filled vitals — review before saving.'); }
+                else { fillAIChartPreview(parseVitalsLocally(text)); if (statusEl) statusEl.textContent = 'AI found no vitals or note — used local parsing. Review fields.'; }
+                haptic(10);
+            } catch (e) { fillAIChartPreview(parseVitalsLocally(text)); if (statusEl) statusEl.textContent = 'AI unavailable — used local parsing. Review fields.'; }
+        }
+
+        function saveAIChartVitals() {
+            if (!aiChartRoomId) return;
+            const room = state.rooms.find(r => r.id === aiChartRoomId);
+            if (!room) return;
+            const getVal = (id) => { const el = document.getElementById(id); return el ? String(el.value).trim().slice(0, 10) : ''; };
+            const entry = { bp: getVal('ai-chart-bp'), hr: getVal('ai-chart-hr'), rr: getVal('ai-chart-rr'), temp: getVal('ai-chart-temp'), spo2: getVal('ai-chart-spo2'), pain: getVal('ai-chart-pain'), ts: Date.now() };
+            const noteEl = document.getElementById('ai-chart-note');
+            const noteText = noteEl ? String(noteEl.value).trim().slice(0, 90) : '';
+            const hasVitals = Boolean(entry.bp || entry.hr || entry.rr || entry.temp || entry.spo2 || entry.pain);
+            const hasNote = Boolean(noteText);
+            if (!hasVitals && !hasNote) { showToast('Enter vitals or a note first'); return; }
+            if (hasVitals) {
+                room.vitals = normalizeVitals(room.vitals);
+                room.vitals['v' + aiChartBlock] = entry;
+                if (!room.tasks) room.tasks = createDefaultTasks();
+                room.tasks['v' + aiChartBlock] = true;
+            }
+            if (hasNote) {
+                const current = String(room.note || '').trim();
+                if (!current) room.note = noteText;
+                else if (!current.toLowerCase().includes(noteText.toLowerCase())) room.note = (current + ' • ' + noteText).slice(0, 90);
+            }
+            const savedRoomId = room.id;
+            saveState(); closeAIChartModal(); renderAll();
+            if (activeSheetRoomId === savedRoomId) renderRoomSheet(savedRoomId);
+            haptic(12); showToast(hasVitals && hasNote ? 'AI vitals + note saved: Rm ' + room.number : (hasNote ? 'Note saved: Rm ' + room.number : 'AI vitals saved: Rm ' + room.number));
+        }
+
         function normalizeRoom(r) {
             return {
                 id: r.id || ('room-' + Date.now() + Math.random()),
@@ -1804,7 +2489,10 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 timerAlerted: Boolean(r.timerAlerted),
                 tasks: { ...createDefaultTasks(), ...(r.tasks || {}) },
                 customTasks: normalizeCustomTasks(r.customTasks),
-                protocols: normalizeProtocols(r.protocols)
+                protocols: normalizeProtocols(r.protocols),
+                vitals: normalizeVitals(r.vitals),
+                shiftSummary: normalizeShiftSummary(r.shiftSummary),
+                completedProtocols: normalizeCompletedProtocols(r.completedProtocols)
             };
         }
 
@@ -2481,7 +3169,10 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         function protocolRecheckDone(roomId, protocolId) {
             const room = state.rooms.find(r => r.id === roomId); if (!room || !Array.isArray(room.protocols)) return;
             const p = room.protocols.find(x => x.id === protocolId); if (!p) return;
-            p.status = 'complete'; p.nextDue = null; p.alerted = false;
+            p.status = 'complete'; p.nextDue = null; p.alerted = false; p.completedAt = Date.now();
+            if (!Array.isArray(room.completedProtocols)) room.completedProtocols = [];
+            room.completedProtocols.push({ id: p.id, analyte: p.analyte, level: p.level, dosesTotal: p.dosesTotal, dosesRemaining: 0, status: 'complete', createdAt: p.createdAt, completedAt: p.completedAt });
+            room.completedProtocols = normalizeCompletedProtocols(room.completedProtocols);
             room.protocols = room.protocols.filter(x => x.id !== protocolId);
             saveState(); renderAll(); if (activeSheetRoomId === roomId) renderRoomSheet(roomId); haptic(10); showToast('Recheck done: ' + p.analyte + '+');
         }
@@ -2691,6 +3382,8 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         function toggleSettingsAI() { const el = document.getElementById('settings-ai-toggle'); if (el) el.checked = !el.checked; }
 
         function toggleSingleTask(roomId, taskKey) {
+            if (vitalsLongPressFired) { vitalsLongPressFired = false; return; }
+            if (handoffLongPressFired) { handoffLongPressFired = false; return; }
             const room = state.rooms.find(r => r.id === roomId);
             if (!room) return;
 
@@ -2805,6 +3498,62 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             renderAll();
             renderRoomSheet(roomId);
             haptic(8);
+        }
+
+        function getNoteSegments(room) {
+            try {
+                return String((room && room.note) || '').split('•').map(s => s.trim()).filter(Boolean).slice(0, 12);
+            } catch (e) { return []; }
+        }
+
+        function removeNoteSegment(roomId, idx) {
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room) return;
+            const segs = getNoteSegments(room);
+            if (idx < 0 || idx >= segs.length) return;
+            segs.splice(idx, 1);
+            room.note = segs.join(' • ').slice(0, 90);
+            saveState(false);
+            renderBoard();
+            const input = document.getElementById('room-note-input');
+            if (input) input.value = room.note;
+            if (document.activeElement && document.activeElement.id === 'room-note-input') document.activeElement.blur();
+            if (activeSheetRoomId === roomId) renderRoomSheet(roomId);
+            haptic(8);
+            showToast('Note removed');
+        }
+
+        function clearRoomNotes(roomId) {
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room) return;
+            room.note = '';
+            saveState(false);
+            renderBoard();
+            const input = document.getElementById('room-note-input');
+            if (input) input.value = '';
+            if (document.activeElement && document.activeElement.id === 'room-note-input') document.activeElement.blur();
+            if (activeSheetRoomId === roomId) renderRoomSheet(roomId);
+            haptic(8);
+            showToast('Notes cleared');
+        }
+
+        function addNoteSegment(roomId) {
+            const input = document.getElementById('notes-review-input');
+            if (!input) return;
+            const text = String(input.value || '').trim().slice(0, 90);
+            if (!text) { showToast('Enter a note first'); return; }
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room) return;
+            const segs = getNoteSegments(room);
+            if (segs.some(s => s.toLowerCase() === text.toLowerCase())) { showToast('Note already added'); return; }
+            segs.push(text);
+            room.note = segs.join(' • ').slice(0, 90);
+            saveState(false);
+            renderBoard();
+            if (document.activeElement && document.activeElement.id === 'notes-review-input') document.activeElement.blur();
+            if (activeSheetRoomId === roomId) renderRoomSheet(roomId);
+            haptic(8);
+            showToast('Note added');
         }
 
         /**
@@ -3040,6 +3789,9 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                                 : 'bg-emerald-600 border-emerald-600 text-white shadow-2xs';
 
                             const btnIdleClass = 'surface-card border text-sub hover:border-teal-500';
+                            const bv = getBlockVitals(room, blockNum);
+                            const vsum = formatVitalsSummary(bv);
+                            const vitalsSummaryHTML = vsum ? `<p class="text-[9px] font-bold leading-tight truncate ${isDone ? 'text-white/90' : 'text-sub'}">${escapeHTML(vsum)}</p>` : `<p class="text-[8px] font-semibold leading-tight ${isDone ? 'text-white/60' : 'text-dim'}">Hold VS: vitals</p>`;
 
                             return `
                             <div class="rounded-2xl border p-2 flex flex-col gap-1.5 ${colStyle}">
@@ -3054,13 +3806,14 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                                                 : '<span class="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600"></span>'}
                                 </button>
                                 <div class="grid grid-cols-2 gap-1">
-                                    <button type="button" onclick="toggleSingleTask('${room.id}', 'v${blockNum}')" class="tap py-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center ${
+                                    <button type="button" title="Tap VS to mark done • Long-press to enter BP, HR, RR, Temp, SpO2, Pain" oncontextmenu="return false" onpointerdown="startVitalsLongPress(event, '${room.id}', ${blockNum})" onpointerup="cancelVitalsLongPress()" onpointerleave="cancelVitalsLongPress()" onpointercancel="cancelVitalsLongPress()" onclick="toggleSingleTask('${room.id}', 'v${blockNum}')" class="tap vitals-longpress py-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center ${
                                         vDone ? btnDoneClass : btnIdleClass
                                     }">VS</button>
-                                    <button type="button" onclick="toggleSingleTask('${room.id}', 'a${blockNum}')" class="tap py-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center ${
+                                    <button type="button" title="Tap AX to mark done • Long-press to enter BP, HR, RR, Temp, SpO2, Pain" oncontextmenu="return false" onpointerdown="startVitalsLongPress(event, '${room.id}', ${blockNum})" onpointerup="cancelVitalsLongPress()" onpointerleave="cancelVitalsLongPress()" onpointercancel="cancelVitalsLongPress()" onclick="toggleSingleTask('${room.id}', 'a${blockNum}')" class="tap vitals-longpress py-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center ${
                                         aDone ? btnDoneClass : btnIdleClass
                                     }">AX</button>
                                 </div>
+                                ${vitalsSummaryHTML}
                             </div>
                             `;
                         }).join('')}
@@ -3073,16 +3826,23 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                         ${renderMilestonePill(room.id, 'teleStrip', 'Strip', room.tasks.teleStrip, isDone)}
                         ${renderMilestonePill(room.id, 'handoff', 'Handoff', room.tasks.handoff, isDone)}
                     </div>
+                    ${(() => { const ss = getShiftSummary(room); if (!ss.text) return ''; const ts = ss.createdAt ? new Date(ss.createdAt).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}) : ''; return `<button type="button" onclick="openShiftSummaryModal('${room.id}')" class="tap w-full py-2 px-3 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 ${isDone ? 'bg-white/20 border-white/35 text-white' : 'bg-indigo-500/12 border-indigo-500/30 text-indigo-600'}"><i class="ph-bold ph-lock-key"></i><span class="truncate">End-of-Shift Summary • Locked • ${ts}</span></button>`; })()}
 
-                    <!-- SECTION 3: QUICK CLINICAL NOTE BAR -->
-                    <button type="button" onclick="openRoomSheet('${room.id}')" class="tap w-full text-left px-3 py-2 rounded-xl border flex items-center gap-2 text-xs ${
-                        isDone ? 'bg-black/15 border-white/20 text-white' : 'surface-subtle'
-                    }">
-                        <i class="ph-bold ph-note-pencil ${isDone ? 'text-emerald-200' : 'text-teal-600'} shrink-0"></i>
-                        <span class="truncate ${isDone ? 'text-white font-semibold' : room.note ? 'text-main font-semibold' : 'text-dim font-medium'}">
-                            ${room.note ? escapeHTML(room.note) : 'Add quick note (drip, labs, IV site)...'}
-                        </span>
-                    </button>
+                    <!-- SECTION 3: QUICK CLINICAL NOTE BAR + AI CHART -->
+                    <div class="flex items-stretch gap-1.5">
+                        <button type="button" onclick="openRoomSheet('${room.id}')" class="tap flex-1 min-w-0 text-left px-3 py-2 rounded-xl border flex items-center gap-2 text-xs ${
+                            isDone ? 'bg-black/15 border-white/20 text-white' : 'surface-subtle'
+                        }">
+                            <i class="ph-bold ph-note-pencil ${isDone ? 'text-emerald-200' : 'text-teal-600'} shrink-0"></i>
+                            <span class="truncate ${isDone ? 'text-white font-semibold' : room.note ? 'text-main font-semibold' : 'text-dim font-medium'}">
+                                ${room.note ? escapeHTML(room.note) : 'Add quick note (drip, labs, IV site)...'}
+                            </span>
+                        </button>
+                        <button type="button" onclick="openAIChartModal('${room.id}')" title="AI Charting Assistant — speak vitals and AI fills the fields" aria-label="AI Chart" class="tap shrink-0 w-11 px-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 ${isDone ? 'bg-white/20 border-white/35 text-white' : 'bg-indigo-600 border-indigo-600 text-white shadow-sm'}">
+                            <i class="ph-bold ph-microphone text-base"></i>
+                            <i class="ph-bold ph-sparkle text-[10px]"></i>
+                        </button>
+                    </div>
                     ${customChipHTML}
                 </article>
                 `;
@@ -3095,11 +3855,16 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 : isDone
                     ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs'
                     : 'surface-subtle border text-sub hover:border-teal-500';
+            const isHandoff = key === 'handoff';
+            const handoffAttrs = isHandoff ? ` title="Tap to toggle • Long-press for AI End-of-Shift Summary" oncontextmenu="return false" onpointerdown="startHandoffLongPress(event, '${roomId}')" onpointerup="cancelHandoffLongPress()" onpointerleave="cancelHandoffLongPress()" onpointercancel="cancelHandoffLongPress()"` : '';
+            const handoffClass = isHandoff ? ' handoff-longpress' : '';
+            let summaryIcon = '';
+            if (isHandoff) { try { const r = state.rooms.find(x => x.id === roomId); const ss = getShiftSummary(r); if (ss && ss.text) summaryIcon = '<i class="ph-bold ph-lock-key text-[10px]"></i>'; } catch (e) {} }
 
             return `
-            <button type="button" onclick="toggleSingleTask('${roomId}', '${key}')" class="tap py-2 px-1.5 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1 ${pillStyle}">
+            <button type="button"${handoffAttrs} onclick="toggleSingleTask('${roomId}', '${key}')" class="tap${handoffClass} py-2 px-1.5 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1 ${pillStyle}">
                 <i class="ph-bold ${isDone ? 'ph-check text-xs' : 'ph-circle text-[10px] opacity-50'}"></i>
-                <span class="truncate">${label}</span>
+                <span class="truncate">${label}</span>${summaryIcon}
             </button>
             `;
         }
@@ -3379,15 +4144,29 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const protocolsListHTML = sheetProtocols.length ? sheetProtocols.map(p => { const overdue = p.nextDue && p.nextDue < sheetNow; const doseNum = Math.min(p.dosesTotal, Math.max(1, p.dosesTotal - p.dosesRemaining + 1)); const statusText = overdue ? (p.status === 'awaiting-recheck' ? 'RECHECK DUE' : 'DOSE DUE') : p.status === 'awaiting-recheck' ? 'Recheck in ' + formatCountdown(p.nextDue - sheetNow) : 'Dose ' + doseNum + '/' + p.dosesTotal + ' in ' + formatCountdown(p.nextDue - sheetNow); const isFlagged = Boolean(p.flagReason && !p.flagAcknowledged); const flagBannerHTML = isFlagged ? `<div class="rounded-xl bg-amber-500/15 border border-amber-500/40 px-2.5 py-2 space-y-1.5"><p class="text-[11px] font-extrabold text-amber-600 flex items-start gap-1.5"><i class="ph-fill ph-warning shrink-0 mt-0.5"></i><span>${escapeHTML(p.flagReason)}</span></p><p class="text-[10px] font-bold text-dim">Tracking only - verify with MAR, pharmacy and provider orders. Flag is a double-check prompt, not a dose recommendation.</p><div class="flex flex-wrap gap-1.5"><button type="button" onclick="protocolAcknowledgeFlag('${room.id}', '${p.id}')" class="tap px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[10px] font-extrabold">Acknowledge</button><button type="button" onclick="editProtocol('${room.id}', '${p.id}')" class="tap px-2.5 py-1.5 rounded-lg surface-card border text-[10px] font-extrabold text-sub">Edit</button><button type="button" onclick="protocolCancel('${room.id}', '${p.id}')" class="tap px-2.5 py-1.5 rounded-lg text-rose-500 text-[10px] font-extrabold">Cancel</button></div></div>` : ''; return `<div class="surface-subtle border ${overdue ? 'border-violet-500/50' : 'border-indigo-500/30'} rounded-xl px-3 py-2 space-y-1.5">${flagBannerHTML}<div class="flex items-center justify-between gap-2"><p class="text-xs font-extrabold text-main"><i class="ph-bold ph-flask-conical text-indigo-500 mr-1"></i>${escapeHTML(p.analyte)}+ ${escapeHTML(String(p.level))}</p><span class="text-[10px] font-extrabold ${overdue ? 'text-violet-600' : 'text-dim'}"><span data-protocol-text="${room.id}:${p.id}">${p.nextDue ? formatCountdown(p.nextDue - sheetNow) : ''}</span> • ${statusText}</span></div><div class="flex flex-wrap items-center gap-1.5"><button type="button" onclick="protocolToggleCallMD('${room.id}', '${p.id}')" class="tap px-2 py-1.5 rounded-lg border text-[10px] font-extrabold ${p.callMDDone ? 'bg-emerald-600 text-white border-emerald-600' : p.callMDRequired ? 'bg-amber-500/15 text-amber-600 border-amber-500/40' : 'surface-card text-sub'}"><i class="ph-bold ${p.callMDDone ? 'ph-check' : 'ph-phone'} mr-1"></i>${p.callMDRequired ? (p.callMDDone ? 'MD Called' : 'Call MD') : 'No MD Req'}</button>${p.status === 'doses-pending' ? `<button type="button" onclick="protocolDoseGiven('${room.id}', '${p.id}')" class="tap px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-[10px] font-extrabold">Dose Given</button>` : ''}${p.status === 'awaiting-recheck' ? `<button type="button" onclick="protocolRecheckDone('${room.id}', '${p.id}')" class="tap px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Recheck Done</button>` : ''}<button type="button" onclick="protocolSnooze('${room.id}', '${p.id}')" class="tap px-2 py-1.5 rounded-lg surface-card border text-[10px] font-extrabold text-sub">Snooze +15m</button><button type="button" onclick="protocolCancel('${room.id}', '${p.id}')" class="tap px-2 py-1.5 rounded-lg text-rose-500 text-[10px] font-extrabold">Cancel</button></div></div>`; }).join('') : '<p class="text-[11px] font-semibold text-dim">No active electrolyte protocols.</p>';
             const protocolsSectionHTML = `<div><div class="flex items-center justify-between mb-2"><span class="text-[10px] font-extrabold uppercase tracking-widest text-dim">Electrolyte Protocols</span><button type="button" onclick="openProtocolModal('${room.id}')" class="tap px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white text-[10px] font-extrabold flex items-center gap-1"><i class="ph-bold ph-flask-conical"></i>Electrolyte Protocol</button></div><div class="space-y-1.5">${protocolsListHTML}</div></div>`;
 
+            const noteSegments = getNoteSegments(room);
+            const notesReviewHTML = noteSegments.length ? `<div class="surface-subtle border rounded-2xl p-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-extrabold uppercase tracking-widest text-dim">Notes Review (${noteSegments.length})</span><button type="button" onclick="clearRoomNotes('${room.id}')" class="tap px-2 py-1 rounded-lg text-[10px] font-extrabold text-rose-500">Clear All</button></div><div class="space-y-1.5">${noteSegments.map((seg, idx) => `<div class="flex items-center gap-2 surface-card border rounded-xl px-2.5 py-2"><span class="font-mono-num text-[10px] font-extrabold text-dim shrink-0">${idx + 1}</span><span class="flex-1 min-w-0 text-xs font-bold text-main break-words">${escapeHTML(seg)}</span><button type="button" onclick="removeNoteSegment('${room.id}', ${idx})" aria-label="Remove note" class="tap shrink-0 w-8 h-8 rounded-lg text-dim hover:text-rose-500 flex items-center justify-center"><i class="ph-bold ph-x text-sm"></i></button></div>`).join('')}</div><div class="flex gap-1.5 pt-1"><input type="text" id="notes-review-input" maxlength="90" placeholder="Add a note..." onkeydown="if(event.key==='Enter'){event.preventDefault();addNoteSegment('${room.id}');}" class="flex-1 min-w-0 text-base font-semibold px-3 py-2 rounded-xl surface-card border text-main placeholder-slate-400 focus:border-teal-500 outline-none"><button type="button" onclick="addNoteSegment('${room.id}')" class="tap shrink-0 px-3 py-2 rounded-xl bg-teal-600 text-white text-xs font-extrabold">Add</button></div></div>` : `<div class="surface-subtle border rounded-2xl p-3 space-y-2"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim">Notes Review</span><p class="text-[11px] font-semibold text-dim">No notes yet — speak via AI Chart or type above.</p><div class="flex gap-1.5 pt-1"><input type="text" id="notes-review-input" maxlength="90" placeholder="Add a note..." onkeydown="if(event.key==='Enter'){event.preventDefault();addNoteSegment('${room.id}');}" class="flex-1 min-w-0 text-base font-semibold px-3 py-2 rounded-xl surface-card border text-main placeholder-slate-400 focus:border-teal-500 outline-none"><button type="button" onclick="addNoteSegment('${room.id}')" class="tap shrink-0 px-3 py-2 rounded-xl bg-teal-600 text-white text-xs font-extrabold">Add</button></div></div>`;
             document.getElementById('sheet-body').innerHTML = `
+                <div class="surface-subtle border rounded-2xl p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-dim">Vitals (BP, HR, RR, Temp, SpO2, Pain)</span>
+                        <span class="text-[10px] font-bold text-dim">or long-press VS on card</span>
+                    </div>
+                    <button type="button" onclick="openAIChartModal('${room.id}')" class="tap w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5"><i class="ph-bold ph-microphone"></i><i class="ph-bold ph-sparkle"></i>AI Chart — Speak Vitals</button>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        ${[1, 2, 3].map(b => { const bv2 = getBlockVitals(room, b); const s2 = formatVitalsSummary(bv2); const t2 = (SHIFT_TIMES[state.shiftMode] || ['0800', '1200', '1600'])[b - 1]; return `<button type="button" onclick="openVitalsModal('${room.id}', ${b})" class="tap py-2 px-1 rounded-xl border text-[10px] font-extrabold ${s2 ? 'bg-teal-600 text-white border-teal-600' : 'surface-card text-sub'}">${t2}<span class="block font-bold truncate">${s2 ? escapeHTML(s2) : 'Log VS'}</span></button>`; }).join('')}
+                    </div>
+                </div>
                 <!-- Quick Note + Snippets -->
                 <div class="space-y-2">
                     <label class="block text-[10px] font-extrabold uppercase tracking-widest text-dim">Clinical Brain Note (Zero PHI)</label>
-                    <input type="text" value="${escapeHTML(room.note)}" oninput="updateRoomNote('${room.id}', this.value)" maxlength="90"
+                    <input type="text" id="room-note-input" value="${escapeHTML(room.note)}" oninput="updateRoomNote('${room.id}', this.value)" maxlength="90"
                         placeholder="e.g. Heparin gtt • aPTT 1400 • 20G R AC"
                         class="w-full text-base font-semibold px-3.5 py-2.5 rounded-2xl surface-subtle border text-main focus:border-teal-500 outline-none">
                     <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">${quickChipsHTML}</div>
                 </div>
+                ${notesReviewHTML}
+                ${(() => { const ss = getShiftSummary(room); const ts = ss.createdAt ? new Date(ss.createdAt).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}) : ''; return ss.text ? `<div class="surface-subtle border rounded-2xl p-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-extrabold uppercase tracking-widest text-dim">End-of-Shift Summary</span><span class="text-[10px] font-bold text-dim">${ts}</span></div><p class="text-[11px] font-bold text-sub flex items-center gap-1.5"><i class="ph-bold ph-lock-key"></i>Locked — tap to activate &amp; view</p><button type="button" onclick="openShiftSummaryModal('${room.id}')" class="tap w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">Activate &amp; View Summary</button></div>` : `<div class="surface-subtle border rounded-2xl p-3 space-y-2"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim">End-of-Shift Summary</span><p class="text-[11px] font-semibold text-dim">No summary yet — long-press Handoff or generate below.</p><button type="button" onclick="openShiftSummaryModal('${room.id}')" class="tap w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">Generate Summary</button></div>`; })()}
 
                 <!-- Acuity & Precautions -->
                 <div>
@@ -3441,11 +4220,14 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         }
 
         function renderSheetCheckRow(roomId, key, label, isDone) {
+            const isHandoff = key === 'handoff';
+            const handoffAttrs = isHandoff ? ` title="Tap to toggle • Long-press for AI End-of-Shift Summary" oncontextmenu="return false" onpointerdown="startHandoffLongPress(event, '${roomId}')" onpointerup="cancelHandoffLongPress()" onpointerleave="cancelHandoffLongPress()" onpointercancel="cancelHandoffLongPress()"` : '';
+            const handoffClass = isHandoff ? ' handoff-longpress' : '';
             return `
-            <button type="button" onclick="toggleSingleTask('${roomId}', '${key}')" class="tap w-full py-3 px-4 rounded-2xl border flex items-center justify-between font-extrabold text-xs ${
+            <button type="button"${handoffAttrs} onclick="toggleSingleTask('${roomId}', '${key}')" class="tap${handoffClass} w-full py-3 px-4 rounded-2xl border flex items-center justify-between font-extrabold text-xs ${
                 isDone ? 'bg-emerald-600 border-emerald-600 text-white' : 'surface-subtle text-main'
             }">
-                <span>${label}</span>
+                <span>${label}${isHandoff ? ' (long-press: AI summary)' : ''}</span>
                 <i class="ph-fill ${isDone ? 'ph-check-circle text-lg' : 'ph-circle text-dim text-lg'}"></i>
             </button>
             `;
@@ -3559,7 +4341,10 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 timerAlerted: false,
                 tasks: createDefaultTasks(),
                 customTasks: [],
-                protocols: []
+                protocols: [],
+                vitals: { v1: { bp: '', hr: '', rr: '', temp: '', spo2: '', pain: '', ts: null }, v2: { bp: '', hr: '', rr: '', temp: '', spo2: '', pain: '', ts: null }, v3: { bp: '', hr: '', rr: '', temp: '', spo2: '', pain: '', ts: null } },
+                shiftSummary: { text: '', createdAt: null },
+                completedProtocols: []
             });
 
             saveState();
@@ -3603,6 +4388,9 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 r.timerAlerted = false;
                 r.note = '';
                 r.protocols = [];
+                r.vitals = normalizeVitals(null);
+                r.shiftSummary = normalizeShiftSummary(null);
+                r.completedProtocols = [];
             });
             saveState();
             renderAll();
