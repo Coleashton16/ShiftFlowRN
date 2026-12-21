@@ -198,6 +198,7 @@
         @keyframes hipaaPulseBorder { 0%,100% { box-shadow: 0 0 0 0 rgba(225,29,72,.25); } 50% { box-shadow: 0 0 0 6px rgba(225,29,72,.08); } }
         .hipaa-warning-animate { animation: hipaaIn .28s cubic-bezier(.16,1,.3,1) both, hipaaPulseBorder 1.8s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) { .hipaa-warning-animate { animation: none !important; } }
+        #hipaa-quote-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .handoff-longpress {
             -webkit-touch-callout: none;
             -webkit-user-select: none;
@@ -380,6 +381,12 @@
                         <i class="ph-bold ph-sign-out text-base"></i>
                     </button>
                 </div>
+            </div>
+
+            <!-- HIPAA Compliance Inspirational Quote (hourly, one sentence) -->
+            <div id="hipaa-quote-bar" class="flex items-center gap-2 px-3 py-2 rounded-xl surface-subtle border min-w-0">
+                <i class="ph-fill ph-shield-check text-teal-600 shrink-0"></i>
+                <p id="hipaa-quote-text" class="text-[11px] font-semibold text-sub leading-snug flex-1 min-w-0">Curiosity turns ordinary moments into quiet adventures worth remembering.</p>
             </div>
 
             <!-- Row 2: Live Q4H Shift Progress Strip -->
@@ -986,6 +993,7 @@
                 <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim">Safety Checks</span>
                 <label class="flex items-center justify-between gap-2 surface-subtle border rounded-xl px-3 py-2.5 text-xs font-extrabold text-main"><span>Local flags</span><input type="checkbox" id="settings-local-toggle" class="w-5 h-5 accent-indigo-600"></label>
                 <label class="flex items-center justify-between gap-2 surface-subtle border rounded-xl px-3 py-2.5 text-xs font-extrabold text-main"><span>Silent AI check</span><input type="checkbox" id="settings-ai-toggle" class="w-5 h-5 accent-indigo-600"></label>
+                <label class="flex items-center justify-between gap-2 surface-subtle border rounded-xl px-3 py-2.5 text-xs font-extrabold text-main"><span>Inspirational Quote (hourly)</span><input type="checkbox" id="settings-quote-toggle" onchange="toggleHIPAAQuoteSetting(this.checked)" class="w-5 h-5 accent-teal-600"></label>
                 <p class="text-[10px] font-bold text-dim">User-configured reference only - verify all doses, rates and recheck timing with MAR, pharmacy and provider orders.</p>
             </div>
             <div class="flex flex-wrap gap-2 pt-1">
@@ -2246,6 +2254,26 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 }, true);
             } catch (e) {}
         }
+        const HIPAA_QUOTE_SYSTEM_PROMPT = 'You are the ShiftFlow HIPAA compliance engine. Output ONLY one inspirational sentence, nothing else. No reasoning, no thinking, no explanation, no preamble, no labels, no JSON, no markdown, no quotes. Exactly one sentence, max 20 words, general inspirational tone about life, curiosity, creativity, perseverance, or wonder. It must have NOTHING to do with nursing, healthcare, medicine, hospitals, patients, clinical care, charting, documentation, HIPAA, or privacy. No PHI, no patient identifiers, no diagnosis, no medical advice. Start directly with the sentence.';
+        const HIPAA_QUOTE_FALLBACKS = ['Curiosity turns ordinary moments into quiet adventures worth remembering.', 'Small steps taken daily can quietly reshape an entire journey.', 'Creativity grows when we give ourselves permission to play and explore.', 'Kindness offered without expectation often returns in unexpected ways.', 'Learning something new today makes tomorrow a little brighter.', 'Patience with ourselves is the beginning of real progress.', 'A good book, a long walk, and an open mind can change a day.', 'Every sunrise offers a fresh page to write something meaningful.', 'Wonder is a compass that points us toward what matters most.', 'Simple pleasures, noticed fully, become treasures over time.', 'Courage is not the absence of fear, but moving forward anyway.', 'The best ideas often arrive when we stop chasing them.'];
+        let hipaaQuoteEnabled = true;
+        let hipaaQuoteText = '';
+        let hipaaQuoteHourKey = '';
+        let hipaaQuoteTimer = null;
+        function loadHIPAAQuoteSettings() { try { hipaaQuoteEnabled = localStorage.getItem('shiftflow_hipaa_quote_enabled') !== '0'; } catch (e) { hipaaQuoteEnabled = true; } }
+        function saveHIPAAQuoteSettings() { try { localStorage.setItem('shiftflow_hipaa_quote_enabled', hipaaQuoteEnabled ? '1' : '0'); } catch (e) {} }
+        function getHIPAAQuoteHourKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0'); }
+        function getCachedHIPAAQuote() { try { const raw = localStorage.getItem('shiftflow_hipaa_quote_cache_v1'); if (!raw) return null; const parsed = JSON.parse(raw); if (parsed && typeof parsed.text === 'string' && parsed.text.trim()) return parsed; } catch (e) {} return null; }
+        function setCachedHIPAAQuote(text, hourKey) { try { localStorage.setItem('shiftflow_hipaa_quote_cache_v1', JSON.stringify({ text: String(text).slice(0, 180), hourKey: hourKey, ts: Date.now() })); } catch (e) {} }
+        function cleanHIPAAQuote(raw) { try { let s = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<reasoning>[\s\S]*?<\/reasoning>/gi, '').replace(/```(?:json|text)?/gi, '').replace(/```/g, '').trim(); if (!s) return ''; const jStart = s.indexOf('{'); const jEnd = s.lastIndexOf('}'); if (jStart !== -1 && jEnd > jStart) { try { const obj = JSON.parse(s.slice(jStart, jEnd + 1)); const cand = obj.quote || obj.text || obj.sentence || obj.inspirationalQuote || obj.output || obj.final || obj.finalQuote || ''; if (cand && String(cand).trim()) s = String(cand).trim(); } catch (e) {} } const marker = s.match(/(?:quote|final(?:\s+quote|\s+sentence|\s+output)?|output|sentence)\s*[:\-]\s*([\s\S]+)$/i); if (marker && marker[1]) s = marker[1].trim(); s = s.replace(/^["'\u201c\u201d\s]+/, '').replace(/["'\u201c\u201d\s]+$/, '').trim(); s = s.replace(/\s+/g, ' ').trim(); if (!s) return ''; const sentences = s.match(/[^.!?]+[.!?]+/g) || [s]; const metaRe = /^(here(?:'s| is)|sure|certainly|of course|i (?:will|need|should|think|am|can)|let me|thinking|reasoning|analysis|step \d|first|next|then|the user|this (?:is|sentence|quote)|generate|one sentence|rules?|output only|no (?:phi|preamble|quotes))/i; const metaWords = /\b(i need|i should|i will generate|let me think|thinking process|reasoning|the user wants|generate one|exactly one sentence|max 20 words|output only|no preamble)\b/i; const candidates = sentences.map(function(x) { return x.trim(); }).filter(function(x) { return x && !metaRe.test(x) && !metaWords.test(x); }); if (!candidates.length) return ''; let chosen = candidates[candidates.length - 1].trim(); chosen = chosen.replace(/^(?:quote|final|output|sentence)\s*[:\-]\s*/i, '').replace(/^["'\u201c\u201d\s]+/, '').replace(/["'\u201c\u201d\s]+$/, '').trim(); if (!chosen) return ''; if (!/[.!?]$/.test(chosen)) chosen += '.'; const words = chosen.split(/\s+/).filter(Boolean); if (words.length > 24) chosen = words.slice(0, 24).join(' ').replace(/[,;:]+$/, '') + '.'; return chosen.slice(0, 180); } catch (e) { return ''; } }
+        function getFallbackHIPAAQuote(hourKey) { try { const parts = String(hourKey || '').split('-').map(Number); const seed = parts.reduce(function(a, b) { return a + (Number.isFinite(b) ? b : 0); }, 0); return HIPAA_QUOTE_FALLBACKS[seed % HIPAA_QUOTE_FALLBACKS.length]; } catch (e) { return HIPAA_QUOTE_FALLBACKS[0]; } }
+        function renderHIPAAQuote() { try { const bar = document.getElementById('hipaa-quote-bar'); const el = document.getElementById('hipaa-quote-text'); if (!bar || !el) return; if (!hipaaQuoteEnabled) { bar.classList.add('hidden'); return; } bar.classList.remove('hidden'); const hourKey = getHIPAAQuoteHourKey(); const cached = getCachedHIPAAQuote(); const rawText = hipaaQuoteText || (cached && cached.hourKey === hourKey ? cached.text : ''); const text = cleanHIPAAQuote(rawText) || getFallbackHIPAAQuote(hourKey); el.textContent = text; } catch (e) {} }
+        async function fetchHIPAAQuote(force) { try { if (!hipaaQuoteEnabled) return; const hourKey = getHIPAAQuoteHourKey(); const cached = getCachedHIPAAQuote(); if (!force && hipaaQuoteText && hipaaQuoteHourKey === hourKey) { renderHIPAAQuote(); return; } if (!force && cached && cached.hourKey === hourKey) { hipaaQuoteText = cached.text; hipaaQuoteHourKey = hourKey; renderHIPAAQuote(); return; } let text = ''; try { const messages = [{ role: 'system', content: HIPAA_QUOTE_SYSTEM_PROMPT }, { role: 'user', content: 'Generate one inspirational sentence for this hour: ' + hourKey }]; let raw = ''; if (typeof window.callHIPAAComplianceAI === 'function') raw = await window.callHIPAAComplianceAI(messages); else if (typeof window.callOpenRouter === 'function') raw = await window.callOpenRouter(messages, { title: 'ShiftFlow HIPAA Compliance Quote', temperature: 0.7, maxTokens: 80 }); text = cleanHIPAAQuote(raw); } catch (e) { text = ''; } if (!text) text = getFallbackHIPAAQuote(hourKey); hipaaQuoteText = text; hipaaQuoteHourKey = hourKey; setCachedHIPAAQuote(text, hourKey); renderHIPAAQuote(); } catch (e) {} }
+        function scheduleHIPAAQuoteRefresh() { try { if (hipaaQuoteTimer) clearInterval(hipaaQuoteTimer); hipaaQuoteTimer = setInterval(function() { try { if (!hipaaQuoteEnabled) return; const hourKey = getHIPAAQuoteHourKey(); if (hourKey !== hipaaQuoteHourKey) fetchHIPAAQuote(false); } catch (e) {} }, 30000); } catch (e) {} }
+        function toggleHIPAAQuoteSetting(enabled) { hipaaQuoteEnabled = enabled !== false; saveHIPAAQuoteSettings(); renderHIPAAQuote(); if (hipaaQuoteEnabled) fetchHIPAAQuote(false); try { if (window.haptic) window.haptic(8); } catch (e) {} }
+        window.toggleHIPAAQuoteSetting = toggleHIPAAQuoteSetting;
+        window.fetchHIPAAQuote = fetchHIPAAQuote;
+        window.renderHIPAAQuote = renderHIPAAQuote;
         function normalizeShiftSummary(raw) {
             try {
                 if (!raw || typeof raw !== 'object') return { text: '', createdAt: null };
@@ -3741,6 +3769,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 listEl.innerHTML = draft.analytes.map((s, i) => `<div data-setting-index="${i}" class="surface-subtle border rounded-2xl p-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-main">${escapeHTML(s.analyte)}</span><div class="flex gap-1.5"><button type="button" onclick="editProtocolSetting(${i})" class="tap px-2 py-1 rounded-lg surface-card border text-[10px] font-extrabold text-sub">Edit</button><button type="button" onclick="deleteProtocolSetting(${i})" class="tap px-2 py-1 rounded-lg text-rose-500 text-[10px] font-extrabold">Delete</button></div></div><div class="grid grid-cols-2 gap-1.5"><label class="text-[10px] font-bold text-dim">Threshold<input type="text" inputmode="decimal" id="settings-threshold-${i}" value="${escapeHTML(String(s.threshold))}" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"></label><label class="text-[10px] font-bold text-dim">Direction<select id="settings-direction-${i}" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"><option value="<" ${s.direction === '<' ? 'selected' : ''}>&lt;</option><option value=">" ${s.direction === '>' ? 'selected' : ''}>&gt;</option><option value="<=" ${s.direction === '<=' ? 'selected' : ''}>&lt;=</option><option value=">=" ${s.direction === '>=' ? 'selected' : ''}>&gt;=</option></select></label><label class="text-[10px] font-bold text-dim">Doses (0-4)<input type="number" id="settings-doses-${i}" value="${s.dosesTotal}" min="0" max="4" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"></label><label class="text-[10px] font-bold text-dim">Dose Interval (15-720m)<input type="number" id="settings-doseinterval-${i}" value="${s.doseIntervalMinutes}" min="15" max="720" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"></label><label class="text-[10px] font-bold text-dim">Recheck (30-720m)<input type="number" id="settings-recheck-${i}" value="${s.recheckDelayMinutes}" min="30" max="720" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"></label><label class="text-[10px] font-bold text-dim">Label<input type="text" id="settings-label-${i}" maxlength="120" value="${escapeHTML(s.label || '')}" class="mt-0.5 w-full text-sm font-semibold px-2 py-1.5 rounded-lg surface-card border text-main outline-none"></label></div><div class="flex flex-wrap gap-3"><label class="flex items-center gap-1.5 text-[11px] font-extrabold text-main"><input type="checkbox" id="settings-callmd-${i}" ${s.callMDRequired ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">Call MD</label><label class="flex items-center gap-1.5 text-[11px] font-extrabold text-main"><input type="checkbox" id="settings-enabled-${i}" ${s.enabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">Enabled</label></div></div>`).join('') || '<p class="text-[11px] font-semibold text-dim">No analytes configured.</p>';
                 const localToggle = document.getElementById('settings-local-toggle'); if (localToggle) localToggle.checked = draft.localFlagsEnabled !== false;
                 const aiToggle = document.getElementById('settings-ai-toggle'); if (aiToggle) aiToggle.checked = draft.aiCheckEnabled !== false;
+                const quoteToggle = document.getElementById('settings-quote-toggle'); if (quoteToggle) quoteToggle.checked = hipaaQuoteEnabled !== false;
             } catch (e) {}
         }
         function collectSettingsFromDOM() {
@@ -4903,6 +4932,10 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         window.addEventListener('DOMContentLoaded', () => {
             initSplashScreen();
             installHIPAAInputWatcher();
+            loadHIPAAQuoteSettings();
+            renderHIPAAQuote();
+            fetchHIPAAQuote(false);
+            scheduleHIPAAQuoteRefresh();
             updateHudClock();
             renderAll();
             updatePWAInstallUI();
@@ -4911,4 +4944,4 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         });
     </script>
 </body>
-</html>
+</html>s
