@@ -205,6 +205,26 @@
             user-select: none;
             touch-action: manipulation;
         }
+        #dep-ring { position: fixed; inset: 0; pointer-events: none; z-index: 40; border-radius: 6px; box-shadow: inset 0 0 0 3px rgba(225,29,72,.85), inset 0 0 28px rgba(225,29,72,.20); animation: depRingPulse 2.4s ease-in-out infinite; }
+        @keyframes depRingPulse { 0%,100% { box-shadow: inset 0 0 0 3px rgba(225,29,72,.85), inset 0 0 24px rgba(225,29,72,.18); } 50% { box-shadow: inset 0 0 0 5px rgba(225,29,72,.55), inset 0 0 48px rgba(225,29,72,.34); } }
+        @media (prefers-reduced-motion: reduce) { #dep-ring { animation: none !important; } }
+        .dep-brain-cell { min-height: 68px; }
+        .dep-compact-grid { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:4px; width:100%; height:100%; min-height:52px; }
+        .dep-compact-item { display:flex; align-items:center; justify-content:center; gap:3px; border-radius:10px; padding:4px 2px; font-size:11px; font-weight:800; line-height:1; min-height:24px; }
+        .dep-compact-top { grid-column:1; grid-row:1; }
+        .dep-compact-bottom { grid-column:1; grid-row:2; }
+        .dep-compact-right { grid-column:2; grid-row:1 / span 2; align-self:center; }
+        .dep-compact-single { grid-column:1 / span 2; grid-row:1 / span 2; align-self:center; }
+        body.dep-active { background:#000 !important; --bg-app:#000; --bg-surface:#000; --bg-subtle:#050505; --bg-muted:#111111; --border-subtle:#262626; --border-strong:#404040; --text-primary:#ffffff; --text-secondary:#e5e5e5; --text-muted:#a3a3a3; --header-bg:rgba(0,0,0,.97); --dock-bg:rgba(0,0,0,.97); --card-shadow:none; }
+        body.dep-active main, body.dep-active section, body.dep-active header, body.dep-active nav { background:#000 !important; }
+        body.dep-active .surface-card, body.dep-active .surface-subtle, body.dep-active .surface-header, body.dep-active .surface-dock { background-color:#000 !important; border-color:#262626 !important; color:#fff !important; }
+        body.dep-active .text-main { color:#fff !important; } body.dep-active .text-sub { color:#d4d4d4 !important; } body.dep-active .text-dim { color:#a3a3a3 !important; }
+        body.dep-active #dep-brain-container { background:#000 !important; border-color:#e11d48 !important; }
+        body.dep-active #dep-brain-container .surface-subtle { background:#000 !important; }
+        @keyframes depConsultPulse { 0%,100% { transform:scale(1); opacity:1; } 50% { transform:scale(1.18); opacity:.75; } }
+        .dep-consult-pulse { animation:depConsultPulse 1.2s ease-in-out infinite; color:#e11d48 !important; }
+        .dep-consult-active { color:#e11d48 !important; }
+        @media (prefers-reduced-motion: reduce) { .dep-consult-pulse { animation:none !important; } }
         /* Splash / Login Animation (reload + first open of day) */
         #splash-screen { transition: opacity .6s ease, transform .6s ease; }
         #splash-screen.splash-hidden { opacity: 0; transform: scale(1.04); pointer-events: none; }
@@ -432,6 +452,26 @@
                             <span id="reorder-mode-label">Reorder</span>
                         </button>
                     </div>
+                </div>
+
+                <div id="dep-brain-container" class="hidden mb-3 surface-card border-2 border-rose-500/50 rounded-3xl p-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0"><i class="ph-fill ph-brain text-lg"></i></span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold text-main leading-none">DEP BRAIN</p>
+                                <p id="dep-brain-window-label" class="text-[10px] font-bold text-dim mt-0.5">--</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="depShiftWindow(-3)" aria-label="Previous 3 hours" class="tap w-10 h-10 rounded-xl surface-subtle border text-main flex items-center justify-center"><i class="ph-bold ph-caret-left"></i></button>
+                            <button type="button" onclick="depShiftWindowToNow()" class="tap h-10 px-2.5 rounded-xl surface-subtle border text-[11px] font-extrabold text-main">Now</button>
+                            <button type="button" onclick="depShiftWindow(3)" aria-label="Next 3 hours" class="tap w-10 h-10 rounded-xl surface-subtle border text-main flex items-center justify-center"><i class="ph-bold ph-caret-right"></i></button>
+                            <button type="button" onclick="toggleDEPMode()" class="tap h-10 px-3 rounded-xl bg-rose-600 text-white text-[11px] font-extrabold">Exit DEP</button>
+                        </div>
+                    </div>
+                    <div id="dep-brain-grid" style="display:grid;grid-template-columns:56px 1fr 1fr 1fr;gap:6px;"></div>
+                    <p class="text-[10px] font-bold text-dim mt-2">Tap a column to add • Long-press a column for details • <i class="ph-fill ph-pill"></i> Med • AX Assessment • <i class="ph-fill ph-triangle"></i> General</p>
                 </div>
 
                 <!-- Responsive Patient Cards Grid -->
@@ -996,6 +1036,14 @@
                 <label class="flex items-center justify-between gap-2 surface-subtle border rounded-xl px-3 py-2.5 text-xs font-extrabold text-main"><span>Inspirational Quote (hourly)</span><input type="checkbox" id="settings-quote-toggle" onchange="toggleHIPAAQuoteSetting(this.checked)" class="w-5 h-5 accent-teal-600"></label>
                 <p class="text-[10px] font-bold text-dim">User-configured reference only - verify all doses, rates and recheck timing with MAR, pharmacy and provider orders.</p>
             </div>
+            <div class="surface-subtle border-2 border-rose-500/40 rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold uppercase tracking-widest text-rose-500">Emergency</span>
+                    <span id="dep-settings-status" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500/12 text-rose-500 border border-rose-500/30">Off</span>
+                </div>
+                <button type="button" id="dep-settings-btn" onclick="toggleDEPMode()" class="tap w-full py-3.5 rounded-2xl font-extrabold text-sm text-white bg-rose-600 shadow-md flex items-center justify-center gap-2"><i class="ph-fill ph-warning"></i>DEP — Downtime Emergency Protocol</button>
+                <p class="text-[10px] font-bold text-dim">Activates red ring + BRAIN grid (1 row per room, 3 hour columns). Tap a column to add Med / AX / General due tasks.</p>
+            </div>
             <div class="flex flex-wrap gap-2 pt-1">
                 <button type="button" onclick="resetProtocolSettingsToDefaults()" class="tap flex-1 py-3 rounded-2xl font-bold text-xs text-sub surface-subtle border">Reset to Defaults</button>
                 <button type="button" onclick="saveProtocolSettings()" class="tap flex-1 py-3 rounded-2xl font-extrabold text-xs text-white bg-indigo-600 shadow-md">Save Settings</button>
@@ -1058,6 +1106,67 @@
             </div>
             <button type="button" onclick="acceptHIPAAFix()" class="tap w-full mt-4 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-rose-600 shadow-md flex items-center justify-center gap-2"><i class="ph-bold ph-shield-check"></i>Accept &amp; Fix — Remove PHI</button>
             <p class="text-[10px] font-bold text-dim text-center mt-2">Accepting will redact the flagged text so you can re-enter it de-identified.</p>
+        </div>
+    </div>
+
+    <div id="dep-ring" class="hidden" aria-hidden="true"></div>
+
+    <div id="dep-add-modal" onclick="if(event.target===this)closeDEPAddModal()" class="hidden fixed inset-0 z-[58] bg-slate-950/65 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-3">
+        <div class="animate-sheet surface-card border w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 pt-3 shadow-2xl max-h-[88dvh] scroll-area" style="padding-bottom: calc(var(--safe-bottom) + 12px);">
+            <div class="w-10 h-1 bg-slate-400/40 rounded-full mx-auto shrink-0 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-1">
+                <div>
+                    <h3 class="text-base font-extrabold text-main flex items-center gap-2"><i class="ph-fill ph-warning text-rose-500"></i>Add DEP Due Task</h3>
+                    <p id="dep-add-context" class="text-[11px] font-bold text-rose-500 mt-0.5">Room — Hour</p>
+                </div>
+                <button type="button" onclick="closeDEPAddModal()" aria-label="Close" class="tap w-8 h-8 rounded-full surface-subtle border text-sub flex items-center justify-center shrink-0"><i class="ph-bold ph-x text-sm"></i></button>
+            </div>
+            <span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mt-3 mb-2">Type</span>
+            <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" id="dep-add-type-med" onclick="setDEPAddType('med')" class="tap py-3 rounded-xl border text-xs font-extrabold surface-subtle text-sub flex flex-col items-center gap-1"><i class="ph-fill ph-pill text-lg"></i>Med</button>
+                <button type="button" id="dep-add-type-ax" onclick="setDEPAddType('ax')" class="tap py-3 rounded-xl border text-xs font-extrabold surface-subtle text-sub flex flex-col items-center gap-1"><span class="text-sm font-extrabold">AX</span>Assessment</button>
+                <button type="button" id="dep-add-type-general" onclick="setDEPAddType('general')" class="tap py-3 rounded-xl border text-xs font-extrabold bg-rose-600 text-white border-rose-600 flex flex-col items-center gap-1"><i class="ph-fill ph-triangle text-lg"></i>General</button>
+            </div>
+            <label for="dep-add-label" class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mt-3 mb-1">What is due?</label>
+            <input type="text" id="dep-add-label" maxlength="60" placeholder="e.g. K+ recheck, Pain med, Neuro check" class="w-full text-base font-semibold px-3.5 py-2.5 rounded-2xl surface-subtle border text-main placeholder-slate-400 focus:border-rose-500 outline-none">
+            <div class="flex gap-2 pt-4">
+                <button type="button" onclick="closeDEPAddModal()" class="tap flex-1 py-3.5 rounded-2xl font-bold text-sm text-sub surface-subtle border">Cancel</button>
+                <button type="button" onclick="saveDEPAddTask()" class="tap flex-1 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-rose-600 shadow-md">Add Task</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="dep-task-modal" onclick="if(event.target===this)closeDEPTaskModal()" class="hidden fixed inset-0 z-[59] bg-slate-950/65 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-3">
+        <div class="animate-sheet surface-card border w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 pt-3 shadow-2xl max-h-[88dvh] scroll-area" style="padding-bottom: calc(var(--safe-bottom) + 12px);">
+            <div class="w-10 h-1 bg-slate-400/40 rounded-full mx-auto shrink-0 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-1">
+                <div>
+                    <h3 id="dep-task-title" class="text-base font-extrabold text-main">DEP Task</h3>
+                    <p id="dep-task-subtitle" class="text-[11px] font-bold text-dim mt-0.5">Due</p>
+                </div>
+                <button type="button" onclick="closeDEPTaskModal()" aria-label="Close" class="tap w-8 h-8 rounded-full surface-subtle border text-sub flex items-center justify-center shrink-0"><i class="ph-bold ph-x text-sm"></i></button>
+            </div>
+            <div id="dep-task-body" class="surface-subtle border rounded-2xl p-3 mt-3"></div>
+            <div class="flex gap-2 pt-4">
+                <button type="button" onclick="deleteDEPTask()" class="tap px-3 py-3.5 rounded-2xl font-bold text-sm text-rose-500 surface-subtle border">Delete</button>
+                <button type="button" onclick="closeDEPTaskModal()" class="tap flex-1 py-3.5 rounded-2xl font-bold text-sm text-sub surface-subtle border">Close</button>
+                <button type="button" id="dep-task-done-btn" onclick="toggleDEPTaskDone()" class="tap flex-1 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-emerald-600 shadow-md">Mark Done</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="dep-cell-modal" onclick="if(event.target===this)closeDEPCellModal()" class="hidden fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-3">
+        <div class="animate-sheet surface-card border w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 pt-3 shadow-2xl max-h-[88dvh] scroll-area" style="padding-bottom: calc(var(--safe-bottom) + 12px);">
+            <div class="w-10 h-1 bg-slate-400/40 rounded-full mx-auto shrink-0 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-1">
+                <div>
+                    <h3 id="dep-cell-title" class="text-base font-extrabold text-main">DEP Due</h3>
+                    <p id="dep-cell-subtitle" class="text-[11px] font-bold text-dim mt-0.5">Long-press details</p>
+                </div>
+                <button type="button" onclick="closeDEPCellModal()" aria-label="Close" class="tap w-8 h-8 rounded-full surface-subtle border text-sub flex items-center justify-center shrink-0"><i class="ph-bold ph-x text-sm"></i></button>
+            </div>
+            <div id="dep-cell-body" class="space-y-1.5 mt-3"></div>
+            <button type="button" id="dep-cell-add-btn" class="tap w-full mt-3 py-3 rounded-2xl font-extrabold text-sm text-white bg-rose-600 shadow-md">+ Add Due Task</button>
         </div>
     </div>
 
@@ -1189,6 +1298,58 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
 3. HIGH-ALERT MEDICATION & DOSING SAFETY: Never calculate or confirm patient-specific weight-based drip rates or final bedside doses as a substitute for smart-pump guardrails, MAR verification, or pharmacist double-checks. Always highlight high-alert parameters (e.g., black box warnings, hemodynamic hold parameters, narrow therapeutic indices, reversal agents, and required lab monitoring).
 4. UNCERTAINTY & ESCALATION: If a clinical scenario sounds unstable (e.g., acute chest pain, airway compromise, acute neuro change, severe hypotension, lethal arrhythmia), prioritize immediate bedside assessment, Rapid Response / provider notification, and ACLS/institutional emergency protocols first. If evidence is uncertain or institution-dependent, explicitly state that and direct the RN to pharmacy or unit policy.
 5. COMMUNICATION STYLE: Be concise, structured, and scannable for a busy bedside nurse. Use short bullet points with bold lead-ins (e.g., **Key Assessment**, **Safety Hold Parameters**, **Monitoring**, **When to Escalate**).`;
+
+        function getDEPConsultContext() {
+            try {
+                if (!window.depMode) return '';
+                const rooms = (window.state && Array.isArray(window.state.rooms)) ? window.state.rooms : [];
+                if (!rooms.length) return 'No rooms assigned.';
+                const lines = [];
+                rooms.forEach(function(room) {
+                    lines.push('Room ' + room.number + ':');
+                    try {
+                        [1,2,3].forEach(function(b){
+                            const v = room.vitals && room.vitals['v'+b];
+                            if (v && (v.bp||v.hr||v.rr||v.temp||v.spo2||v.pain)) {
+                                let mapStr='';
+                                try { const parts=String(v.bp||'').split('/'); if(parts.length===2){ const sbp=parseFloat(parts[0]), dbp=parseFloat(parts[1]); if(Number.isFinite(sbp)&&Number.isFinite(dbp)) mapStr=' MAP '+Math.round((sbp+2*dbp)/3); } } catch(e){}
+                                lines.push('  Block '+b+': BP '+(v.bp||'-')+mapStr+' HR '+(v.hr||'-')+' RR '+(v.rr||'-')+' T '+(v.temp||'-')+' SpO2 '+(v.spo2||'-')+' Pain '+(v.pain||'-')+(v.ts?(' @ '+new Date(v.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})):''));
+                            }
+                        });
+                        const depTasks = Array.isArray(room.depTasks)?room.depTasks:[];
+                        depTasks.forEach(function(t){ lines.push('  DEP '+(t.type==='med'?'MED':(t.type==='ax'?'AX':'GENERAL'))+' '+String(t.hourKey).slice(-2)+':00 '+t.label+(t.done?' [DONE]':' [DUE]')); });
+                        const protos = Array.isArray(room.protocols)?room.protocols:[];
+                        protos.forEach(function(p){ lines.push('  Protocol '+p.analyte+'+ '+p.level+' '+p.status+' dosesRemaining '+p.dosesRemaining+'/'+p.dosesTotal); });
+                        const customs = Array.isArray(room.customTasks)?room.customTasks:[];
+                        customs.forEach(function(t){ lines.push('  Recurring '+t.label+' q'+t.intervalMinutes+'m nextDue '+new Date(t.nextDue).toLocaleTimeString()); });
+                        if (room.timerEnd) lines.push('  Timer '+(room.timerLabel||'')+' due '+new Date(room.timerEnd).toLocaleTimeString());
+                        if (room.note) lines.push('  Note: '+room.note);
+                    } catch(e){}
+                });
+                return lines.join('\n').slice(0,6000);
+            } catch(e){ return ''; }
+        }
+        window.getDEPConsultContext = getDEPConsultContext;
+        window.runDEPConsultSafetyReview = async function() {
+            try {
+                if (!window.depMode) return;
+                if (isAiGenerating) return;
+                const ctx = getDEPConsultContext();
+                if (!ctx) return;
+                const container = document.getElementById('ai-messages-container');
+                if (!container) return;
+                if (window.__depSafetyReviewedAt && (Date.now() - window.__depSafetyReviewedAt < 60000)) return;
+                window.__depSafetyReviewedAt = Date.now();
+                const typingId = 'dep-safety-' + Date.now();
+                appendChatBubble('assistant', '<div class="flex items-center gap-2 text-sub font-bold"><i class="ph-bold ph-spinner animate-spin text-rose-500 text-sm"></i><span>DEP Safety Review: checking meds, tasks & vitals...</span></div>', typingId);
+                const reply = await callOpenRouter([{role:'system', content: CLINICAL_SYSTEM_PROMPT + '\n\nDEP MODE ACTIVE: You are the DEP safety officer. Review ALL medications, tasks, and vital signs below for safety, overdue meds, interactions, and escalation. Flag MAP<65, low SpO2, HR/RR extremes, uncontrolled pain. Never prescribe; direct to MAR/pharmacy/provider. Context:\n' + ctx}, {role:'user', content:'Perform DEP safety review of all rooms, medications/tasks, and vital signs. List urgent safety issues first.'}], {title:'ShiftFlow DEP Safety Review', temperature:0.1, maxTokens:1800});
+                const typingEl = document.getElementById(typingId);
+                if (typingEl) typingEl.remove();
+                appendChatBubble('assistant', '<div class="font-extrabold text-rose-500 mb-1">DEP Safety Review</div><div>' + formatClinicalMarkdown(reply) + '</div><div class="mt-2.5 pt-2 border-t border-[var(--border-subtle)] text-[10px] font-bold text-dim">Verify with MAR, pharmacy & provider. DEP mode — HIPAA engine disabled.</div>');
+            } catch(e) {
+                try { const els=document.querySelectorAll('[id^="dep-safety-"]'); els.forEach(function(el){el.remove();}); } catch(_){}
+            }
+        };
 
         function getUserDocRef(uid) {
             return doc(fbDb, 'users', uid);
@@ -1680,7 +1841,8 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             });
 
             try {
-                const queryText = `Drug(s): ${drugs}\nSolution(s): ${solutions || 'None specified'}`;
+                const depCtxCompat = (window.depMode && typeof getDEPConsultContext === 'function') ? getDEPConsultContext() : '';
+                const queryText = `Drug(s): ${drugs}\nSolution(s): ${solutions || 'None specified'}${depCtxCompat ? '\n\nDEP MODE SAFETY CONTEXT (review meds/tasks/vitals for safety):\n' + depCtxCompat : ''}`;
                 const contentStr = await callOpenRouter([
                     { role: 'system', content: COMPAT_SYSTEM_PROMPT },
                     { role: 'user', content: queryText }
@@ -1833,8 +1995,10 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             `, typingId);
 
             try {
+                const depCtx = (typeof getDEPConsultContext === 'function') ? getDEPConsultContext() : '';
+                const depSystem = (window.depMode && depCtx) ? (CLINICAL_SYSTEM_PROMPT + '\n\nDEP MODE ACTIVE: You are the DEP safety officer. Review ALL medications (DEP med tasks + electrolyte protocols), tasks, and entered vital signs below for safety, interactions, overdue meds, and escalation needs. Flag unsafe trends (e.g. MAP<65, SpO2 low, HR/RR extremes, pain uncontrolled). Never prescribe; direct to MAR/pharmacy/provider. Use context:\n' + depCtx) : CLINICAL_SYSTEM_PROMPT;
                 const reply = await callOpenRouter([
-                    { role: 'system', content: CLINICAL_SYSTEM_PROMPT },
+                    { role: 'system', content: depSystem },
                     ...aiChatHistory.slice(-10)
                 ], {
                     title: 'ShiftFlow RN Clinical Consult',
@@ -1942,6 +2106,15 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         let activeSheetRoomId = null;
         let selectedNewTags = [];
         let currentTheme = 'light';
+        let depMode = false;
+        let depWindowStartMs = null;
+        let depAddRoomId = null;
+        let depAddHourKey = '';
+        let depAddType = 'general';
+        let depTaskRoomId = null;
+        let depTaskId = null;
+        let depCellLongPressTimer = null;
+        let depCellLongPressFired = false;
 
         function createDefaultTasks() {
             return {
@@ -2159,6 +2332,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         window.stopHIPAAAlertTone = stopHIPAAAlertTone;
         function showHIPAAWarning(opts) {
             try {
+                if ((typeof depMode !== 'undefined' && depMode) || window.depMode) return;
                 const o = opts || {};
                 hipaaPendingFix = { sourceId: o.sourceId || null, text: String(o.text || ''), reason: String(o.reason || 'Possible PHI detected'), contextLabel: String(o.contextLabel || 'Entry review') };
                 const modal = document.getElementById('hipaa-warning-modal');
@@ -2191,6 +2365,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         }
         function hipaaLocalGate(text, sourceId, contextLabel) {
             try {
+                if ((typeof depMode !== 'undefined' && depMode) || window.depMode) return false;
                 const reason = detectLocalPHI(text);
                 if (!reason) return false;
                 showHIPAAWarning({ reason: reason, text: String(text || ''), sourceId: sourceId || null, contextLabel: contextLabel || 'Entry review' });
@@ -2217,6 +2392,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         async function reviewTextHIPAA(text, opts) {
             const o = opts || {};
             const raw = String(text || '');
+            if ((typeof depMode !== 'undefined' && depMode) || window.depMode) { try { stopHIPAAAlertTone(); } catch (e) {} try { const hw=document.getElementById('hipaa-warning-modal'); if (hw) hw.classList.add('hidden'); } catch (e) {} return { flagged: false }; }
             if (!raw.trim()) return { flagged: false };
             const localReason = detectLocalPHI(raw);
             if (localReason) { showHIPAAWarning({ reason: localReason, text: raw, sourceId: o.sourceId || null, contextLabel: o.contextLabel || 'Entry review' }); return { flagged: true, reason: localReason, blocked: true }; }
@@ -2239,6 +2415,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 const excluded = ['app-login-email', 'app-login-password'];
                 document.addEventListener('input', function(e) {
                     try {
+                        if ((typeof depMode !== 'undefined' && depMode) || window.depMode) return;
                         const el = e && e.target;
                         if (!el || !el.id || excluded.indexOf(el.id) !== -1) return;
                         if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return;
@@ -2978,7 +3155,8 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 protocols: normalizeProtocols(r.protocols),
                 vitals: normalizeVitals(r.vitals),
                 shiftSummary: normalizeShiftSummary(r.shiftSummary),
-                completedProtocols: normalizeCompletedProtocols(r.completedProtocols)
+                completedProtocols: normalizeCompletedProtocols(r.completedProtocols),
+                depTasks: normalizeDepTasks(r.depTasks)
             };
         }
 
@@ -3080,6 +3258,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         }
 
         function switchMainTab(tab) {
+            if (depMode && tab === 'radar') tab = 'board';
             activeTab = tab;
             const views = ['board', 'radar', 'consult'];
             views.forEach(v => {
@@ -3112,6 +3291,8 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             if (tab === 'radar') {
                 renderRadar();
             }
+            if (typeof updateDEPChrome === 'function') updateDEPChrome();
+            if (depMode && tab === 'consult' && typeof window.runDEPConsultSafetyReview === 'function') { setTimeout(function(){ try { window.runDEPConsultSafetyReview(); } catch (e) {} }, 400); }
             haptic(8);
         }
 
@@ -4048,6 +4229,185 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         /**
          * 6. RENDERING: BOARD, HEADER & DUE-NOW RADAR
          */
+        function normalizeDepTasks(list) {
+            try {
+                if (!Array.isArray(list)) return [];
+                const now = Date.now();
+                return list.slice(0, 50).map((t, i) => {
+                    if (!t || typeof t !== 'object') return null;
+                    const type = ['med', 'ax', 'general'].includes(t.type) ? t.type : 'general';
+                    return { id: String(t.id || ('dep-' + now + '-' + i)), hourKey: String(t.hourKey || '').slice(0, 20), type: type, label: String(t.label || '').trim().slice(0, 60), done: Boolean(t.done), createdAt: typeof t.createdAt === 'number' ? t.createdAt : now };
+                }).filter(t => t && t.label && t.hourKey);
+            } catch (e) { return []; }
+        }
+        function depHourKeyFromMs(ms) { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0'); }
+        function depHourLabel(ms) { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':00'; }
+        function depTaskIcon(type) { if (type === 'med') return '<i class="ph-fill ph-pill"></i>'; if (type === 'ax') return '<span class="font-extrabold text-[10px]">AX</span>'; return '<i class="ph-fill ph-triangle"></i>'; }
+        function depTaskTypeLabel(type) { if (type === 'med') return 'Med'; if (type === 'ax') return 'Assessment'; return 'General Due'; }
+        function depCellCompactHTML(dueTasks) {
+            try {
+                const counts = { med: 0, ax: 0, general: 0 };
+                dueTasks.forEach(function(t){ if (counts[t.type] !== undefined) counts[t.type]++; else counts.general++; });
+                const order = ['med','ax','general'].filter(function(k){ return counts[k] > 0; });
+                const styles = { med: 'bg-indigo-600 text-white', ax: 'bg-teal-600 text-white', general: 'bg-amber-500 text-slate-950' };
+                const items = order.map(function(k, idx){
+                    let cls = 'dep-compact-item ' + styles[k];
+                    if (order.length === 1) cls += ' dep-compact-single';
+                    else if (order.length === 2) cls += (idx === 0 ? ' dep-compact-top' : ' dep-compact-right');
+                    else cls += (idx === 0 ? ' dep-compact-top' : (idx === 1 ? ' dep-compact-bottom' : ' dep-compact-right'));
+                    return '<span class="' + cls + '">' + depTaskIcon(k) + '<span>' + counts[k] + '</span></span>';
+                }).join('');
+                return '<span class="dep-compact-grid">' + items + '</span>';
+            } catch(e){ return ''; }
+        }
+        function startDEPCellLongPress(e, roomId, hourKey) {
+            depCellLongPressFired = false;
+            if (depCellLongPressTimer) clearTimeout(depCellLongPressTimer);
+            depCellLongPressTimer = setTimeout(function(){ depCellLongPressFired = true; depCellLongPressTimer = null; try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) {} openDEPCellDetails(roomId, hourKey); }, 600);
+        }
+        function cancelDEPCellLongPress() { if (depCellLongPressTimer) { clearTimeout(depCellLongPressTimer); depCellLongPressTimer = null; } }
+        function openDEPCellDetails(roomId, hourKey) {
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room) return;
+            const tasks = (Array.isArray(room.depTasks) ? room.depTasks : []).filter(t => t.hourKey === hourKey);
+            const title = document.getElementById('dep-cell-title'); if (title) title.textContent = 'Rm ' + room.number + ' • ' + String(hourKey).slice(-2) + ':00';
+            const sub = document.getElementById('dep-cell-subtitle'); if (sub) sub.textContent = tasks.length ? (tasks.filter(t=>!t.done).length + ' due • ' + tasks.length + ' total') : 'No tasks';
+            const body = document.getElementById('dep-cell-body');
+            if (body) body.innerHTML = tasks.length ? tasks.map(function(t){ return '<button type="button" onclick="closeDEPCellModal();openDEPTask(\'' + room.id + '\',\'' + t.id + '\')" class="tap w-full text-left px-3 py-2.5 rounded-xl border text-xs font-extrabold flex items-center gap-2 ' + (t.done ? 'bg-emerald-600 text-white border-emerald-600' : 'surface-subtle text-main') + '">' + depTaskIcon(t.type) + '<span class="flex-1 min-w-0 truncate">' + escapeHTML(t.label) + '</span><span class="text-[10px]">' + (t.done ? 'Done' : depTaskTypeLabel(t.type)) + '</span></button>'; }).join('') : '<p class="text-xs font-bold text-dim text-center py-3">No tasks in this hour yet.</p>';
+            const addBtn = document.getElementById('dep-cell-add-btn'); if (addBtn) addBtn.onclick = function(){ closeDEPCellModal(); openDEPAddModal(roomId, hourKey); };
+            document.getElementById('dep-cell-modal').classList.remove('hidden');
+            haptic(10);
+        }
+        function closeDEPCellModal() { const m = document.getElementById('dep-cell-modal'); if (m) m.classList.add('hidden'); }
+        function updateDEPChrome() {
+            try {
+                window.depMode = depMode;
+                document.body.classList.toggle('dep-active', depMode);
+                document.documentElement.classList.toggle('dep-active', depMode);
+                const radarBtn = document.getElementById('nav-radar');
+                if (radarBtn) radarBtn.style.display = depMode ? 'none' : '';
+                const consultBtn = document.getElementById('nav-consult');
+                if (consultBtn) {
+                    if (depMode) {
+                        consultBtn.classList.add('dep-consult-active');
+                        consultBtn.classList.remove('text-sub');
+                        consultBtn.classList.add('text-rose-500');
+                        consultBtn.innerHTML = '<i class="ph-fill ph-first-aid-kit text-xl dep-consult-pulse"></i><span class="text-[10px] font-extrabold">DEP Consult</span>';
+                    } else {
+                        consultBtn.classList.remove('dep-consult-active', 'text-rose-500');
+                        consultBtn.classList.add('text-sub');
+                        consultBtn.innerHTML = '<i class="ph-bold ph-sparkle text-xl"></i><span class="text-[10px] font-extrabold">Consult</span>';
+                    }
+                }
+                if (depMode) {
+                    try { if (typeof stopHIPAAAlertTone === 'function') stopHIPAAAlertTone(); } catch (e) {}
+                    try { const hw = document.getElementById('hipaa-warning-modal'); if (hw) hw.classList.add('hidden'); } catch (e) {}
+                }
+            } catch (e) {}
+        }
+        function toggleDEPMode() {
+            if (depMode) { depMode = false; const ring = document.getElementById('dep-ring'); if (ring) ring.classList.add('hidden'); const wrap = document.getElementById('dep-brain-container'); if (wrap) wrap.classList.add('hidden'); const st = document.getElementById('dep-settings-status'); if (st) st.textContent = 'Off'; updateDEPChrome(); renderAll(); showToast('DEP Mode Off'); haptic(10); return; }
+            depMode = true;
+            if (!depWindowStartMs) { const d = new Date(); d.setMinutes(0, 0, 0); depWindowStartMs = d.getTime(); }
+            try { if (typeof closeSettingsModal === 'function') closeSettingsModal(); } catch (e) {}
+            updateDEPChrome();
+            switchMainTab('board');
+            renderDEPBrain();
+            haptic([30, 40, 30]);
+            showToast('DEP Mode Active — BRAIN grid • HIPAA engine disabled • OLED black');
+        }
+        function depShiftWindow(deltaHours) { if (!depWindowStartMs) { const d = new Date(); d.setMinutes(0, 0, 0); depWindowStartMs = d.getTime(); } depWindowStartMs += deltaHours * 3600000; renderDEPBrain(); haptic(8); }
+        function depShiftWindowToNow() { const d = new Date(); d.setMinutes(0, 0, 0); depWindowStartMs = d.getTime(); renderDEPBrain(); haptic(8); }
+        function renderDEPBrain() {
+            const wrap = document.getElementById('dep-brain-container');
+            const grid = document.getElementById('dep-brain-grid');
+            const label = document.getElementById('dep-brain-window-label');
+            const status = document.getElementById('dep-settings-status');
+            const ring = document.getElementById('dep-ring');
+            if (!wrap || !grid) return;
+            if (!depMode) { wrap.classList.add('hidden'); if (ring) ring.classList.add('hidden'); if (status) status.textContent = 'Off'; return; }
+            wrap.classList.remove('hidden');
+            if (ring) ring.classList.remove('hidden');
+            if (status) status.textContent = 'Active';
+            if (!depWindowStartMs) { const d = new Date(); d.setMinutes(0, 0, 0); depWindowStartMs = d.getTime(); }
+            const cols = [0, 1, 2].map(i => depWindowStartMs + i * 3600000);
+            const colKeys = cols.map(ms => depHourKeyFromMs(ms));
+            if (label) label.textContent = depHourLabel(cols[0]) + ' – ' + depHourLabel(cols[2]);
+            if (!state.rooms.length) { grid.innerHTML = '<div class="col-span-full surface-subtle border rounded-2xl p-4 text-center text-xs font-bold text-dim" style="grid-column:1/-1;">No rooms assigned yet.</div>'; return; }
+            let html = '<div class="text-[10px] font-extrabold uppercase tracking-widest text-dim flex items-center">Room</div>' + cols.map(ms => '<div class="text-[11px] font-extrabold text-main text-center font-mono-num">' + depHourLabel(ms) + '</div>').join('');
+            state.rooms.forEach(room => {
+                const tasks = Array.isArray(room.depTasks) ? room.depTasks : [];
+                html += '<button type="button" onclick="openRoomSheet(\'' + room.id + '\')" class="tap font-mono-num text-sm font-extrabold text-main surface-subtle border rounded-xl flex items-center justify-center px-1 py-2 truncate">' + escapeHTML(room.number) + '</button>';
+                colKeys.forEach((key, ci) => {
+                    const cellTasks = tasks.filter(t => t.hourKey === key);
+                    const allDone = cellTasks.length > 0 && cellTasks.every(t => t.done);
+                    const dueTasks = cellTasks.filter(t => !t.done);
+                    let cellContent = '';
+                    if (allDone) cellContent = '<span class="flex items-center justify-center py-4" title="All done"><i class="ph-fill ph-check-circle text-emerald-500 text-3xl"></i></span>';
+                    else if (!dueTasks.length) cellContent = '<span class="block text-center text-[10px] font-bold text-dim py-3">+ Add</span>';
+                    else cellContent = depCellCompactHTML(dueTasks);
+                    html += '<div title="Tap to add • Long-press for details" oncontextmenu="return false" onpointerdown="startDEPCellLongPress(event,\'' + room.id + '\',\'' + key + '\')" onpointerup="cancelDEPCellLongPress()" onpointerleave="cancelDEPCellLongPress()" onpointercancel="cancelDEPCellLongPress()" onclick="openDEPAddModal(\'' + room.id + '\',\'' + key + '\')" class="dep-brain-cell surface-subtle border rounded-xl p-1.5 cursor-pointer">' + cellContent + '</div>';
+                });
+            });
+            grid.innerHTML = html;
+        }
+        function openDEPAddModal(roomId, hourKey) {
+            if (depCellLongPressFired) { depCellLongPressFired = false; return; }
+            const room = state.rooms.find(r => r.id === roomId);
+            if (!room) return;
+            depAddRoomId = roomId; depAddHourKey = hourKey; depAddType = 'general';
+            const ctx = document.getElementById('dep-add-context');
+            if (ctx) ctx.textContent = 'Rm ' + room.number + ' • ' + String(hourKey).slice(-2) + ':00';
+            const inp = document.getElementById('dep-add-label'); if (inp) inp.value = '';
+            setDEPAddType('general');
+            document.getElementById('dep-add-modal').classList.remove('hidden');
+            haptic(10);
+            setTimeout(() => { const el = document.getElementById('dep-add-label'); if (el) el.focus(); }, 80);
+        }
+        function closeDEPAddModal() { const m = document.getElementById('dep-add-modal'); if (m) m.classList.add('hidden'); depAddRoomId = null; }
+        function setDEPAddType(type) {
+            depAddType = ['med', 'ax', 'general'].includes(type) ? type : 'general';
+            ['med', 'ax', 'general'].forEach(t => { const b = document.getElementById('dep-add-type-' + t); if (b) b.className = 'tap py-3 rounded-xl border text-xs font-extrabold flex flex-col items-center gap-1 ' + (depAddType === t ? 'bg-rose-600 text-white border-rose-600' : 'surface-subtle text-sub'); });
+            haptic(8);
+        }
+        function saveDEPAddTask() {
+            if (!depAddRoomId) return;
+            const room = state.rooms.find(r => r.id === depAddRoomId); if (!room) return;
+            const inp = document.getElementById('dep-add-label');
+            const label = inp ? String(inp.value).trim().slice(0, 60) : '';
+            if (!label) { showToast('Enter what is due'); return; }
+            try { if (typeof hipaaLocalGate === 'function' && hipaaLocalGate(label, 'dep-add-label', 'DEP Task — entering')) return; } catch (e) {}
+            if (!Array.isArray(room.depTasks)) room.depTasks = [];
+            if (room.depTasks.length >= 50) { showToast('Max 50 DEP tasks per room'); return; }
+            room.depTasks.push({ id: 'dep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), hourKey: depAddHourKey, type: depAddType, label: label, done: false, createdAt: Date.now() });
+            saveState(true); closeDEPAddModal(); renderDEPBrain(); haptic(12); showToast('DEP task added: Rm ' + room.number);
+        }
+        function openDEPTask(roomId, taskId) {
+            const room = state.rooms.find(r => r.id === roomId); if (!room) return;
+            const task = (Array.isArray(room.depTasks) ? room.depTasks : []).find(t => t.id === taskId); if (!task) return;
+            depTaskRoomId = roomId; depTaskId = taskId;
+            const title = document.getElementById('dep-task-title'); if (title) title.textContent = 'Rm ' + room.number + ' • ' + String(task.hourKey).slice(-2) + ':00';
+            const sub = document.getElementById('dep-task-subtitle'); if (sub) sub.textContent = depTaskTypeLabel(task.type) + ' • ' + (task.done ? 'Done' : 'Due');
+            const body = document.getElementById('dep-task-body');
+            if (body) body.innerHTML = '<div class="flex items-center gap-2.5"><span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ' + (task.done ? 'bg-emerald-600 text-white' : 'bg-rose-500/15 text-rose-500') + '">' + depTaskIcon(task.type) + '</span><div class="min-w-0"><p class="text-sm font-extrabold text-main break-words">' + escapeHTML(task.label) + '</p><p class="text-[11px] font-bold text-dim">' + depTaskTypeLabel(task.type) + ' • ' + (task.done ? 'Marked done' : 'Not done yet') + '</p></div></div>';
+            const doneBtn = document.getElementById('dep-task-done-btn'); if (doneBtn) doneBtn.textContent = task.done ? 'Reopen' : 'Mark Done';
+            document.getElementById('dep-task-modal').classList.remove('hidden');
+            haptic(10);
+        }
+        function closeDEPTaskModal() { const m = document.getElementById('dep-task-modal'); if (m) m.classList.add('hidden'); depTaskRoomId = null; depTaskId = null; }
+        function toggleDEPTaskDone() {
+            if (!depTaskRoomId || !depTaskId) return;
+            const room = state.rooms.find(r => r.id === depTaskRoomId); if (!room) return;
+            const task = (Array.isArray(room.depTasks) ? room.depTasks : []).find(t => t.id === depTaskId); if (!task) return;
+            task.done = !task.done;
+            saveState(true); renderDEPBrain(); openDEPTask(depTaskRoomId, depTaskId); haptic(12); showToast(task.done ? 'Marked done' : 'Reopened');
+        }
+        function deleteDEPTask() {
+            if (!depTaskRoomId || !depTaskId) return;
+            const room = state.rooms.find(r => r.id === depTaskRoomId); if (!room) return;
+            room.depTasks = (Array.isArray(room.depTasks) ? room.depTasks : []).filter(t => t.id !== depTaskId);
+            saveState(true); closeDEPTaskModal(); renderDEPBrain(); haptic(8); showToast('DEP task deleted');
+        }
         function renderAll() {
             renderHeaderMetrics();
             renderBoard();
@@ -4092,6 +4452,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const container = document.getElementById('rooms-container');
             const emptyState = document.getElementById('empty-state');
             const toolbar = document.getElementById('board-toolbar');
+            if (depMode) { container.classList.add('hidden'); emptyState.classList.add('hidden'); toolbar.classList.remove('hidden'); renderDEPBrain(); return; }
 
             if (state.rooms.length === 0) {
                 container.innerHTML = '';
@@ -4834,7 +5195,8 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 protocols: [],
                 vitals: { v1: { bp: '', hr: '', rr: '', temp: '', spo2: '', pain: '', ts: null }, v2: { bp: '', hr: '', rr: '', temp: '', spo2: '', pain: '', ts: null }, v3: { bp: '', hr: '', rr: '', temp: '', spo2: '', pain: '', ts: null } },
                 shiftSummary: { text: '', createdAt: null },
-                completedProtocols: []
+                completedProtocols: [],
+                depTasks: []
             });
 
             saveState();
@@ -4881,6 +5243,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 r.vitals = normalizeVitals(null);
                 r.shiftSummary = normalizeShiftSummary(null);
                 r.completedProtocols = [];
+                r.depTasks = [];
             });
             saveState();
             renderAll();
@@ -4930,6 +5293,8 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         function initSplashScreen() { const isFirst = isFirstOpenToday(); const hr = new Date().getHours(); const daypart = hr < 12 ? 'Good morning' : (hr < 18 ? 'Good afternoon' : 'Good evening'); const g = document.getElementById('splash-greeting'); if (g) g.textContent = isFirst ? daypart + ' — first open today' : daypart + ' — welcome back'; const st = document.getElementById('splash-status'); if (st) st.textContent = isFirst ? 'Preparing your first shift of the day...' : 'Welcome back — preparing your shift...'; const minMs = isFirst ? 2200 : 1100; const start = Date.now(); const check = function(){ const elapsed = Date.now() - start; if (window.__authResolved && elapsed >= minMs) { hideSplashScreen(); } else if (elapsed > 4000) { hideSplashScreen(); } else { setTimeout(check, 120); } }; check(); }
 
         window.addEventListener('DOMContentLoaded', () => {
+            window.depMode = false;
+            try { if (typeof updateDEPChrome === 'function') updateDEPChrome(); } catch (e) {}
             initSplashScreen();
             installHIPAAInputWatcher();
             loadHIPAAQuoteSettings();
@@ -4944,4 +5309,4 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         });
     </script>
 </body>
-</html>s
+</html>
