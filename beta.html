@@ -239,6 +239,8 @@
         body.dep-active header { background:#000 !important; border-color:#262626 !important; }
         #dep-overdue-alert { box-shadow:0 0 0 1px rgba(225,29,72,.4), 0 8px 24px rgba(225,29,72,.18); }
         @media (prefers-reduced-motion: reduce) { .dep-consult-pulse { animation:none !important; } }
+        #dep-summary-print-area { background:#fff; color:#111; }
+        @media print { body > *:not(#dep-summary-modal) { display:none !important; } #dep-summary-modal { position:static !important; background:#fff !important; padding:0 !important; } #dep-summary-modal .no-print { display:none !important; } #dep-summary-print-area { background:#fff !important; color:#000 !important; border:none !important; } #dep-summary-print-area * { color:#000 !important; background:transparent !important; border-color:#999 !important; } }
         /* Splash / Login Animation (reload + first open of day) */
         #splash-screen { transition: opacity .6s ease, transform .6s ease; }
         #splash-screen.splash-hidden { opacity: 0; transform: scale(1.04); pointer-events: none; }
@@ -498,6 +500,7 @@
                             <button type="button" onclick="depShiftWindow(-3)" aria-label="Previous 3 hours" class="tap w-10 h-10 rounded-xl surface-subtle border text-main flex items-center justify-center"><i class="ph-bold ph-caret-left"></i></button>
                             <button type="button" onclick="depShiftWindowToNow()" class="tap h-10 px-2.5 rounded-xl surface-subtle border text-[11px] font-extrabold text-main">Now</button>
                             <button type="button" onclick="depShiftWindow(3)" aria-label="Next 3 hours" class="tap w-10 h-10 rounded-xl surface-subtle border text-main flex items-center justify-center"><i class="ph-bold ph-caret-right"></i></button>
+                            <button type="button" onclick="openDEPShiftPrompt()" class="tap h-10 px-2.5 rounded-xl surface-subtle border text-[11px] font-extrabold text-main">Shift</button>
                             <button type="button" onclick="toggleDEPMode()" class="tap h-10 px-3 rounded-xl bg-rose-600 text-white text-[11px] font-extrabold">Exit DEP</button>
                         </div>
                     </div>
@@ -1374,6 +1377,52 @@
             <div class="flex gap-2 mt-4">
                 <button type="button" onclick="acknowledgeDEPRRT()" class="tap flex-1 py-3.5 rounded-2xl font-bold text-sm text-sub surface-subtle border">Acknowledge</button>
                 <button type="button" onclick="acceptDEPRRT()" class="tap flex-1 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-rose-600 shadow-md">Accept — Activate RRT</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="dep-shift-modal" class="hidden fixed inset-0 z-[77] bg-slate-950/80 backdrop-blur-[3px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="dep-shift-title">
+        <div class="animate-sheet surface-card border-2 border-rose-500/60 w-full max-w-sm rounded-3xl p-5 shadow-2xl" style="padding-bottom: calc(var(--safe-bottom) + 12px);">
+            <div class="flex items-start gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0"><i class="ph-fill ph-clock text-2xl"></i></div>
+                <div class="min-w-0 flex-1">
+                    <h3 id="dep-shift-title" class="text-base font-extrabold text-main">Enter Your Shift Times</h3>
+                    <p class="text-[11px] font-bold text-rose-500 mt-0.5">DEP BRAIN will default to your shift</p>
+                </div>
+            </div>
+            <p class="text-xs font-semibold text-sub leading-relaxed mt-3">Enter the start and end hour of your shift (0-23). The BRAIN grid will open at your shift start. You can change this anytime with the Shift button in DEP mode.</p>
+            <div class="grid grid-cols-2 gap-2 mt-3">
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">Shift Start (0-23)</span><input type="number" id="dep-shift-start" min="0" max="23" inputmode="numeric" value="7" class="w-full text-base font-semibold px-3 py-2.5 rounded-2xl surface-subtle border text-main focus:border-rose-500 outline-none"></label>
+                <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-dim mb-1">Shift End (0-23)</span><input type="number" id="dep-shift-end" min="0" max="23" inputmode="numeric" value="19" class="w-full text-base font-semibold px-3 py-2.5 rounded-2xl surface-subtle border text-main focus:border-rose-500 outline-none"></label>
+            </div>
+            <div class="flex gap-1.5 mt-2">
+                <button type="button" onclick="setDEPShiftPreset(7,19)" class="tap flex-1 py-2 rounded-xl surface-subtle border text-[11px] font-extrabold text-sub">Day 0700-1900</button>
+                <button type="button" onclick="setDEPShiftPreset(19,7)" class="tap flex-1 py-2 rounded-xl surface-subtle border text-[11px] font-extrabold text-sub">Night 1900-0700</button>
+            </div>
+            <div class="flex gap-2 mt-4">
+                <button type="button" onclick="skipDEPShiftPrompt()" class="tap flex-1 py-3.5 rounded-2xl font-bold text-sm text-sub surface-subtle border">Skip</button>
+                <button type="button" onclick="saveDEPShiftTimes()" class="tap flex-1 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-rose-600 shadow-md">Save Shift</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="dep-summary-modal" onclick="if(event.target===this)closeDEPSummary()" class="hidden fixed inset-0 z-[63] bg-slate-950/70 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-3">
+        <div class="animate-sheet surface-card border-2 border-rose-500/50 w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88dvh] flex flex-col" style="padding-bottom: calc(var(--safe-bottom) + 12px);">
+            <div class="w-10 h-1 bg-slate-400/40 rounded-full mx-auto mt-2.5 shrink-0 sm:hidden no-print"></div>
+            <div class="px-5 py-3.5 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0 no-print">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-500 flex items-center justify-center"><i class="ph-bold ph-printer text-lg"></i></div>
+                    <div>
+                        <h3 id="dep-summary-title" class="text-base font-extrabold text-main leading-none">DEP Handoff Summary</h3>
+                        <p class="text-[11px] text-sub mt-1 font-medium">Tasks due/done times • Vitals • BRAIN tasks — for handoff</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeDEPSummary()" aria-label="Close summary" class="tap w-8 h-8 rounded-full surface-subtle border text-sub flex items-center justify-center"><i class="ph-bold ph-x text-sm"></i></button>
+            </div>
+            <div id="dep-summary-body" class="p-4 scroll-area text-xs leading-relaxed"></div>
+            <div class="px-4 py-3 border-t border-[var(--border-subtle)] shrink-0 flex gap-2 no-print">
+                <button type="button" onclick="closeDEPSummary()" class="tap flex-1 py-3 rounded-xl font-bold text-xs text-sub surface-subtle border">Close</button>
+                <button type="button" onclick="printDEPSummary()" class="tap flex-1 py-3 rounded-xl bg-rose-600 text-white font-extrabold text-xs flex items-center justify-center gap-2"><i class="ph-bold ph-printer"></i>Print / Share</button>
             </div>
         </div>
     </div>
@@ -2340,6 +2389,9 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         window.toggleDEPShowCards = toggleDEPShowCards;
         window.updateDEPShowCardsButton = updateDEPShowCardsButton;
         let depWindowStartMs = null;
+        let depShiftStartHour = null;
+        let depShiftEndHour = null;
+        let depSummaryRoomId = null;
         let depAddRoomId = null;
         let depAddHourKey = '';
         let depAddType = 'general';
@@ -4489,7 +4541,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 return list.slice(0, 50).map((t, i) => {
                     if (!t || typeof t !== 'object') return null;
                     const type = ['med', 'ax', 'general'].includes(t.type) ? t.type : 'general';
-                    return { id: String(t.id || ('dep-' + now + '-' + i)), hourKey: String(t.hourKey || '').slice(0, 20), type: type, label: String(t.label || '').trim().slice(0, 60), done: Boolean(t.done), createdAt: typeof t.createdAt === 'number' ? t.createdAt : now };
+                    return { id: String(t.id || ('dep-' + now + '-' + i)), hourKey: String(t.hourKey || '').slice(0, 20), type: type, label: String(t.label || '').trim().slice(0, 60), done: Boolean(t.done), createdAt: typeof t.createdAt === 'number' ? t.createdAt : now, doneAt: typeof t.doneAt === 'number' ? t.doneAt : null };
                 }).filter(t => t && t.label && t.hourKey);
             } catch (e) { return []; }
         }
@@ -4638,11 +4690,27 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         window.closeDEPRRTAlert = closeDEPRRTAlert;
         window.acknowledgeDEPRRT = acknowledgeDEPRRT;
         window.acceptDEPRRT = acceptDEPRRT;
-        function activateDEPMode() { depMode = true; window.depMode = true; persistDEPMode(); if (!depWindowStartMs) { const d = new Date(); d.setMinutes(0, 0, 0); depWindowStartMs = d.getTime(); } try { if (typeof closeSettingsModal === 'function') closeSettingsModal(); } catch (e) {} updateDEPChrome(); updateDEPShowCardsButton(); switchMainTab('board'); try { renderAll(); } catch (e) { try { renderDEPBrain(); } catch (_) {} try { const rc = document.getElementById('rooms-container'); if (rc && !depShowCards) rc.classList.add('hidden'); const es = document.getElementById('empty-state'); if (es && !depShowCards) es.classList.add('hidden'); const tb = document.getElementById('board-toolbar'); if (tb) tb.classList.remove('hidden'); } catch (_) {} } try { const vb = document.getElementById('view-board'); if (vb) vb.scrollTop = 0; } catch (e) {} try { runDEPFullChartReview(); } catch (e) {} try { runDEPLocalSafetyCheck(); } catch (e) {} haptic([30, 40, 30]); showToast('DEP Mode Active — BRAIN grid • HIPAA engine disabled • OLED black'); }
+        function activateDEPMode() { depMode = true; window.depMode = true; persistDEPMode(); try { loadDEPShiftTimes(); } catch (e) {} const shiftStartMs = (typeof getDEPShiftStartMs === 'function') ? getDEPShiftStartMs() : null; if (shiftStartMs) depWindowStartMs = shiftStartMs; else if (!depWindowStartMs) { const d = new Date(); d.setMinutes(0, 0, 0); depWindowStartMs = d.getTime(); } try { if (typeof closeSettingsModal === 'function') closeSettingsModal(); } catch (e) {} updateDEPChrome(); updateDEPShowCardsButton(); switchMainTab('board'); try { renderAll(); } catch (e) { try { renderDEPBrain(); } catch (_) {} try { const rc = document.getElementById('rooms-container'); if (rc && !depShowCards) rc.classList.add('hidden'); const es = document.getElementById('empty-state'); if (es && !depShowCards) es.classList.add('hidden'); const tb = document.getElementById('board-toolbar'); if (tb) tb.classList.remove('hidden'); } catch (_) {} } try { const vb = document.getElementById('view-board'); if (vb) vb.scrollTop = 0; } catch (e) {} try { runDEPFullChartReview(); } catch (e) {} try { runDEPLocalSafetyCheck(); } catch (e) {} haptic([30, 40, 30]); showToast('DEP Mode Active — BRAIN grid • HIPAA engine disabled • OLED black'); try { if (!loadDEPShiftTimes()) setTimeout(function(){ try { openDEPShiftPrompt(); } catch (e) {} }, 700); } catch (e) {} }
         function toggleDEPMode() {
             if (depMode) { openDEPExitConfirmModal(); return; }
             openDEPConfirmModal();
         }
+        const DEP_SHIFT_KEY = 'shiftflow_dep_shift_v1';
+        function loadDEPShiftTimes() { try { const raw = localStorage.getItem(DEP_SHIFT_KEY); if (!raw) return null; const p = JSON.parse(raw); if (p && Number.isFinite(p.startHour) && Number.isFinite(p.endHour)) { depShiftStartHour = Math.min(23, Math.max(0, p.startHour)); depShiftEndHour = Math.min(23, Math.max(0, p.endHour)); return { startHour: depShiftStartHour, endHour: depShiftEndHour }; } } catch (e) {} return null; }
+        function saveDEPShiftTimesToStorage() { try { if (depShiftStartHour !== null && depShiftEndHour !== null) localStorage.setItem(DEP_SHIFT_KEY, JSON.stringify({ startHour: depShiftStartHour, endHour: depShiftEndHour })); } catch (e) {} }
+        function getDEPShiftStartMs() { try { if (depShiftStartHour === null) return null; const now = new Date(); const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), depShiftStartHour, 0, 0, 0); if (depShiftEndHour !== null && depShiftStartHour > depShiftEndHour && now.getHours() < depShiftEndHour) d.setDate(d.getDate() - 1); return d.getTime(); } catch (e) { return null; } }
+        function formatDEPShiftLabel() { if (depShiftStartHour === null || depShiftEndHour === null) return 'Shift not set'; return String(depShiftStartHour).padStart(2, '0') + '00-' + String(depShiftEndHour).padStart(2, '0') + '00'; }
+        function openDEPShiftPrompt() { try { loadDEPShiftTimes(); const s = document.getElementById('dep-shift-start'); if (s) s.value = depShiftStartHour !== null ? String(depShiftStartHour) : '7'; const e = document.getElementById('dep-shift-end'); if (e) e.value = depShiftEndHour !== null ? String(depShiftEndHour) : '19'; const m = document.getElementById('dep-shift-modal'); if (m) m.classList.remove('hidden'); haptic(10); } catch (e) {} }
+        function closeDEPShiftPrompt() { const m = document.getElementById('dep-shift-modal'); if (m) m.classList.add('hidden'); }
+        function setDEPShiftPreset(startHour, endHour) { const s = document.getElementById('dep-shift-start'); if (s) s.value = String(startHour); const e = document.getElementById('dep-shift-end'); if (e) e.value = String(endHour); haptic(8); }
+        function saveDEPShiftTimes() { try { const s = document.getElementById('dep-shift-start'); const e = document.getElementById('dep-shift-end'); const sh = s ? parseInt(s.value, 10) : NaN; const eh = e ? parseInt(e.value, 10) : NaN; if (!Number.isFinite(sh) || !Number.isFinite(eh) || sh < 0 || sh > 23 || eh < 0 || eh > 23 || sh === eh) { showToast('Enter valid shift start/end hours (0-23)'); return; } depShiftStartHour = sh; depShiftEndHour = eh; saveDEPShiftTimesToStorage(); const startMs = getDEPShiftStartMs(); if (startMs) depWindowStartMs = startMs; closeDEPShiftPrompt(); try { renderDEPBrain(); } catch (err) {} haptic(12); showToast('DEP shift set: ' + formatDEPShiftLabel() + ' - BRAIN defaults to your shift'); } catch (e) {} }
+        function skipDEPShiftPrompt() { closeDEPShiftPrompt(); }
+        function formatDEPClock(ms) { try { if (!ms) return '-'; const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); } catch (e) { return '-'; } }
+        function formatDEPDueLabel(hourKey) { try { return String(hourKey || '').slice(-2) + ':00'; } catch (e) { return String(hourKey || ''); } }
+        function buildDEPSummaryHTML(room) { try { const times = SHIFT_TIMES[state.shiftMode] || ['0800', '1200', '1600']; const nowStr = new Date().toLocaleString(); let vitalsRows = ''; [1, 2, 3].forEach(function(b){ const v = getBlockVitals(room, b); const s = formatVitalsSummary(v) || 'not documented'; let mapStr = '-'; try { const parts = String(v.bp || '').split('/'); if (parts.length === 2) { const sbp = parseFloat(parts[0]); const dbp = parseFloat(parts[1]); if (Number.isFinite(sbp) && Number.isFinite(dbp)) mapStr = String(Math.round((sbp + 2 * dbp) / 3)); } } catch (e) {} vitalsRows += '<tr><td>' + (times[b - 1] || '') + '</td><td>' + escapeHTML(s) + '</td><td>' + mapStr + '</td><td>' + formatDEPClock(v.ts) + '</td><td>' + (room.tasks['v' + b] ? 'Done' : 'Pending') + ' / ' + (room.tasks['a' + b] ? 'Done' : 'Pending') + '</td></tr>'; }); const depTasks = (Array.isArray(room.depTasks) ? [...room.depTasks] : []).sort(function(a, b){ return String(a.hourKey).localeCompare(String(b.hourKey)) || (a.createdAt - b.createdAt); }); let depRows = ''; if (!depTasks.length) depRows = '<tr><td colspan="5">No DEP BRAIN tasks</td></tr>'; depTasks.forEach(function(t){ depRows += '<tr><td>' + formatDEPDueLabel(t.hourKey) + '</td><td>' + depTaskTypeLabel(t.type) + '</td><td>' + escapeHTML(t.label) + '</td><td>' + (t.done ? 'Done' : 'Pending') + '</td><td>' + (t.done ? formatDEPClock(t.doneAt) : '-') + '</td></tr>'; }); const milestones = [['edu', 'Education'], ['carePlan', 'Care Plan'], ['teleStrip', 'Tele Strip'], ['handoff', 'Handoff']].map(function(pair){ return '<tr><td>' + pair[1] + '</td><td>' + (room.tasks[pair[0]] ? 'Done' : 'Pending') + '</td></tr>'; }).join(''); const customs = (Array.isArray(room.customTasks) ? room.customTasks : []).map(function(t){ return '<tr><td>' + escapeHTML(t.label) + '</td><td>q' + t.intervalMinutes + 'm</td><td>' + formatDEPClock(t.nextDue) + '</td></tr>'; }).join('') || '<tr><td colspan="3">None</td></tr>'; const protos = (Array.isArray(room.protocols) ? room.protocols : []).map(function(p){ return '<tr><td>' + escapeHTML(p.analyte) + '+ ' + escapeHTML(String(p.level)) + '</td><td>' + escapeHTML(p.status) + '</td><td>' + (p.nextDue ? formatDEPClock(p.nextDue) : '-') + '</td></tr>'; }).join('') || '<tr><td colspan="3">None active</td></tr>'; const completedProtos = (Array.isArray(room.completedProtocols) ? room.completedProtocols : []).map(function(p){ return '<tr><td>' + escapeHTML(p.analyte) + '+ ' + escapeHTML(String(p.level)) + '</td><td>Complete</td><td>' + formatDEPClock(p.completedAt) + '</td></tr>'; }).join(''); return '<div id="dep-summary-print-area" class="surface-subtle border rounded-2xl p-4 space-y-4"><div><h4 class="text-base font-extrabold">DEP Handoff Summary - Room ' + escapeHTML(room.number) + '</h4><p class="text-[11px] font-bold">Generated ' + escapeHTML(nowStr) + ' | Shift ' + formatDEPShiftLabel() + ' (' + (state.shiftMode === 'day' ? 'Day' : 'Night') + ') | Code: ' + escapeHTML(room.depCodeStatus || 'Not set') + (room.depAllergies ? ' | Allergies: ' + escapeHTML(room.depAllergies) : '') + '</p><p class="text-[11px] font-bold">Tags: ' + escapeHTML((room.tags || []).join(', ') || 'none') + ' | Timer: ' + (room.timerEnd ? escapeHTML(room.timerLabel || '') + ' due ' + formatDEPClock(room.timerEnd) : 'none') + '</p></div><div><h5 class="text-xs font-extrabold uppercase tracking-widest">Vitals (BP, HR, RR, Temp, SpO2, Pain)</h5><table class="w-full text-[11px] font-bold border"><thead><tr><th>Block</th><th>Vitals</th><th>MAP</th><th>Entered</th><th>VS / AX</th></tr></thead><tbody>' + vitalsRows + '</tbody></table></div><div><h5 class="text-xs font-extrabold uppercase tracking-widest">DEP BRAIN Tasks - Due / Done Times</h5><table class="w-full text-[11px] font-bold border"><thead><tr><th>Due</th><th>Type</th><th>Task</th><th>Status</th><th>Done At</th></tr></thead><tbody>' + depRows + '</tbody></table></div><div><h5 class="text-xs font-extrabold uppercase tracking-widest">Shift Milestones</h5><table class="w-full text-[11px] font-bold border"><tbody>' + milestones + '</tbody></table></div><div><h5 class="text-xs font-extrabold uppercase tracking-widest">Recurring Tasks</h5><table class="w-full text-[11px] font-bold border"><tbody>' + customs + '</tbody></table></div><div><h5 class="text-xs font-extrabold uppercase tracking-widest">Electrolyte Protocols</h5><table class="w-full text-[11px] font-bold border"><tbody>' + protos + completedProtos + '</tbody></table></div><div><h5 class="text-xs font-extrabold uppercase tracking-widest">Notes</h5><p class="text-[11px] font-bold">' + escapeHTML(room.note || 'none documented') + '</p></div><p class="text-[10px] font-bold">Verify in EHR/MAR before signing. DEP summary - purged when DEP is discontinued.</p></div>'; } catch (e) { return '<p class="text-xs font-bold">Summary unavailable.</p>'; } }
+        function openDEPSummary(roomId) { const room = state.rooms.find(function(r){ return r.id === roomId; }); if (!room) return; depSummaryRoomId = roomId; const title = document.getElementById('dep-summary-title'); if (title) title.textContent = 'DEP Summary - Rm ' + room.number; const body = document.getElementById('dep-summary-body'); if (body) body.innerHTML = buildDEPSummaryHTML(room); document.getElementById('dep-summary-modal').classList.remove('hidden'); haptic(10); }
+        function closeDEPSummary() { const m = document.getElementById('dep-summary-modal'); if (m) m.classList.add('hidden'); depSummaryRoomId = null; }
+        function printDEPSummary() { try { window.print(); } catch (e) {} }
         function purgeDEPData() { try { state.rooms.forEach(function(r){ r.depTasks=[]; r.depName=''; r.depAllergies=''; r.depDob=''; r.depCodeStatus=''; }); } catch(e){} depMessages=[]; try { updateDEPMessagesBadge(); } catch(e){} depWindowStartMs=null; depShowCards=false; try { localStorage.setItem('shiftflow_dep_show_cards_v1','0'); } catch(e){} depRRTAcknowledged={}; depRRTCurrentKey=''; depRRTLastKey=''; depRRTLastAt=0; }
         function deactivateDEPMode() { depMode=false; window.depMode=false; persistDEPMode(); stopDEPAlertTone(); stopDEPActivationAlarm(); closeDEPRRTAlert(); purgeDEPData(); try { saveState(true); } catch(e){} const ring=document.getElementById('dep-ring'); if(ring) ring.classList.add('hidden'); const wrap=document.getElementById('dep-brain-container'); if(wrap) wrap.classList.add('hidden'); const st=document.getElementById('dep-settings-status'); if(st) st.textContent='Off'; updateDEPChrome(); updateDEPShowCardsButton(); renderAll(); showToast('DEP Mode Off — BRAIN purged'); haptic(10); }
         function depShiftWindow(deltaHours) { if (!depWindowStartMs) { const d = new Date(); d.setMinutes(0, 0, 0); depWindowStartMs = d.getTime(); } depWindowStartMs += deltaHours * 3600000; renderDEPBrain(); haptic(8); }
@@ -4728,7 +4796,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             try { if (typeof hipaaLocalGate === 'function' && hipaaLocalGate(label, 'dep-add-label', 'DEP Task — entering')) return; } catch (e) {}
             if (!Array.isArray(room.depTasks)) room.depTasks = [];
             if (room.depTasks.length >= 50) { showToast('Max 50 DEP tasks per room'); return; }
-            room.depTasks.push({ id: 'dep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), hourKey: depAddHourKey, type: depAddType, label: label, done: false, createdAt: Date.now() });
+            room.depTasks.push({ id: 'dep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), hourKey: depAddHourKey, type: depAddType, label: label, done: false, createdAt: Date.now(), doneAt: null });
             saveState(true); closeDEPAddModal(); renderDEPBrain(); haptic(12); showToast('DEP task added: Rm ' + room.number);
         }
         function openDEPTask(roomId, taskId) {
@@ -4749,6 +4817,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const room = state.rooms.find(r => r.id === depTaskRoomId); if (!room) return;
             const task = (Array.isArray(room.depTasks) ? room.depTasks : []).find(t => t.id === depTaskId); if (!task) return;
             task.done = !task.done;
+            task.doneAt = task.done ? Date.now() : null;
             saveState(true); renderDEPBrain(); openDEPTask(depTaskRoomId, depTaskId); haptic(12); showToast(task.done ? 'Marked done' : 'Reopened');
         }
         function deleteDEPTask() {
@@ -4971,7 +5040,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                     const type = ['med', 'ax', 'general'].includes(t.type) ? t.type : 'general';
                     const label = String(t.label || '').trim().slice(0, 60);
                     if (!label) return;
-                    room.depTasks.push({ id: 'dep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), hourKey: hourKey, type: type, label: label, done: false, createdAt: Date.now() });
+                    room.depTasks.push({ id: 'dep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), hourKey: hourKey, type: type, label: label, done: false, createdAt: Date.now(), doneAt: null });
                     labels.push(label + ' @ ' + String(hour).padStart(2, '0') + ':00');
                 });
                 if (!labels.length) return 0;
@@ -5285,6 +5354,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                     </div>
                     ${(() => { const ss = getShiftSummary(room); if (!ss.text) return ''; const ts = ss.createdAt ? new Date(ss.createdAt).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}) : ''; return `<button type="button" onclick="openShiftSummaryModal('${room.id}')" class="tap w-full py-2 px-3 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 ${isDone ? 'bg-white/20 border-white/35 text-white' : 'bg-indigo-500/12 border-indigo-500/30 text-indigo-600'}"><i class="ph-bold ph-lock-key"></i><span class="truncate">End-of-Shift Summary • Locked • ${ts}</span></button>`; })()}
 
+                    ${depMode ? `<button type="button" onclick="openDEPSummary('${room.id}')" class="tap w-full py-2.5 px-3 rounded-xl bg-rose-600 text-white text-[11px] font-extrabold flex items-center justify-center gap-1.5"><i class="ph-bold ph-printer"></i><span>DEP Summary - Handoff / Print</span></button>` : ''}
                     <!-- SECTION 3: QUICK CLINICAL NOTE BAR + AI CHART -->
                     <div class="flex items-stretch gap-1.5">
                         <button type="button" onclick="openRoomSheet('${room.id}')" class="tap flex-1 min-w-0 text-left px-3 py-2 rounded-xl border flex items-center gap-2 text-xs ${
@@ -5910,6 +5980,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         window.addEventListener('DOMContentLoaded', () => {
             try { depShowCards = localStorage.getItem('shiftflow_dep_show_cards_v1') === '1'; } catch (e) { depShowCards = false; }
             try { loadDEPBrainColumns(); } catch (e) { depBrainColumns = 3; }
+            try { loadDEPShiftTimes(); } catch (e) {}
             depMode = restoreDEPMode();
             window.depMode = depMode;
             if (depMode && !depWindowStartMs) { const d = new Date(); d.setMinutes(0, 0, 0); depWindowStartMs = d.getTime(); }
