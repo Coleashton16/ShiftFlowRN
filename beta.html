@@ -194,6 +194,10 @@
         .ai-chart-circle-processing { box-shadow: 0 0 0 8px rgba(99,102,241,.15), 0 20px 50px rgba(0,0,0,.5); }
         .ai-wave-bar { width: 5px; border-radius: 9999px; background: #fff; transform-origin: center; animation: aiWaveBar .7s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) { .ai-chart-ring-recording, .ai-chart-circle-recording, .ai-wave-bar { animation: none !important; } }
+        @keyframes hipaaIn { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes hipaaPulseBorder { 0%,100% { box-shadow: 0 0 0 0 rgba(225,29,72,.25); } 50% { box-shadow: 0 0 0 6px rgba(225,29,72,.08); } }
+        .hipaa-warning-animate { animation: hipaaIn .28s cubic-bezier(.16,1,.3,1) both, hipaaPulseBorder 1.8s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) { .hipaa-warning-animate { animation: none !important; } }
         .handoff-longpress {
             -webkit-touch-callout: none;
             -webkit-user-select: none;
@@ -1027,6 +1031,28 @@
         </div>
     </div>
 
+    <!-- HIPAA COMPLIANCE WARNING -->
+    <div id="hipaa-warning-modal" class="hidden fixed inset-0 z-[75] bg-slate-950/70 backdrop-blur-[3px] flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="hipaa-warning-title">
+        <div class="hipaa-warning-animate surface-card border-2 border-rose-500/60 w-full max-w-sm rounded-3xl p-5 shadow-2xl" style="padding-bottom: calc(var(--safe-bottom) + 12px);">
+            <div class="flex items-start gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0"><i class="ph-fill ph-shield-warning text-2xl"></i></div>
+                <div class="min-w-0 flex-1">
+                    <h3 id="hipaa-warning-title" class="text-base font-extrabold text-main">Possible HIPAA Risk Detected</h3>
+                    <p id="hipaa-warning-context" class="text-[11px] font-bold text-rose-500 mt-0.5">Entry review</p>
+                </div>
+            </div>
+            <p class="text-xs font-semibold text-sub leading-relaxed mt-3">This entry may contain patient identifiers. Remove names, MRNs, DOBs, SSNs, phone/email, addresses, or dates of care. Use room number only — zero PHI.</p>
+            <div class="surface-subtle border border-rose-500/25 rounded-2xl p-3 mt-3 space-y-1.5">
+                <p class="text-[10px] font-extrabold uppercase tracking-widest text-dim">Flag reason</p>
+                <p id="hipaa-warning-reason" class="text-xs font-bold text-main break-words">Possible PHI detected</p>
+                <p class="text-[10px] font-extrabold uppercase tracking-widest text-dim pt-1">Flagged text (redacted preview)</p>
+                <p id="hipaa-warning-snippet" class="text-[11px] font-semibold text-sub break-words"></p>
+            </div>
+            <button type="button" onclick="acceptHIPAAFix()" class="tap w-full mt-4 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-rose-600 shadow-md flex items-center justify-center gap-2"><i class="ph-bold ph-shield-check"></i>Accept &amp; Fix — Remove PHI</button>
+            <p class="text-[10px] font-bold text-dim text-center mt-2">Accepting will redact the flagged text so you can re-enter it de-identified.</p>
+        </div>
+    </div>
+
     <!-- FLOATING TOAST -->
     <div id="toast" class="fixed bottom-[calc(var(--safe-bottom)+84px)] left-1/2 -translate-x-1/2 z-[70] pointer-events-none opacity-0 transition-opacity duration-200 bg-slate-950/95 text-white text-xs font-extrabold px-4 py-2.5 rounded-2xl shadow-2xl border border-slate-800 flex items-center gap-2 max-w-[calc(100vw-2rem)] w-max whitespace-normal break-words text-center">
         <i class="ph-fill ph-check-circle text-teal-400 text-base shrink-0"></i>
@@ -1232,6 +1258,44 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             }
         }
 
+        let hipaaComplianceConfig = { enabled: true, api: '', slug: '', systemPrompt: '' };
+        const HIPAA_COMPLIANCE_SYSTEM_PROMPT = 'You are a silent HIPAA compliance review engine for a zero-PHI nursing app. Review the text for possible Protected Health Information. Flag ONLY if it contains or implies: patient names, MRN/medical record numbers, SSN, DOB/date of birth, phone, email, address, dates of care, or a room number paired with a condition/diagnosis. Do NOT flag room numbers alone, vital signs, lab values alone, drug names, or de-identified notes. Respond ONLY with valid JSON: {"flag": boolean, "reason": string}. Keep reason short, professional, and include "verify de-identified" guidance. Never repeat the PHI in your reason.';
+        async function fetchHIPAAComplianceConfig() {
+            try {
+                const snap = await getDoc(doc(fbDb, 'artificialintelligence', 'hipaacompliance'));
+                if (snap.exists()) {
+                    const data = snap.data() || {};
+                    const apiVal = data.api || data.API || data.apiKey || data.key || '';
+                    const slugVal = data.slug || data.SLUG || data.model || data.modelSlug || '';
+                    const promptVal = data.prompt || data.systemPrompt || data.system || data.instructions || data.system_prompt || '';
+                    hipaaComplianceConfig = { enabled: data.enabled !== false, api: String(apiVal).trim(), slug: String(slugVal).trim(), systemPrompt: String(promptVal).trim() };
+                } else {
+                    hipaaComplianceConfig = { enabled: true, api: '', slug: '', systemPrompt: '' };
+                }
+            } catch (e) {
+                hipaaComplianceConfig = { enabled: true, api: '', slug: '', systemPrompt: '' };
+            }
+            if (!hipaaComplianceConfig.slug && openRouterCreds.slug) hipaaComplianceConfig.slug = openRouterCreds.slug;
+            if (!hipaaComplianceConfig.api && openRouterCreds.api) hipaaComplianceConfig.api = openRouterCreds.api;
+            if (!hipaaComplianceConfig.systemPrompt) hipaaComplianceConfig.systemPrompt = HIPAA_COMPLIANCE_SYSTEM_PROMPT;
+            window.hipaaComplianceConfig = hipaaComplianceConfig;
+            window.__hipaaComplianceConfig = hipaaComplianceConfig;
+            return hipaaComplianceConfig;
+        }
+        window.fetchHIPAAComplianceConfig = fetchHIPAAComplianceConfig;
+        window.__hasHIPAAComplianceConfig = function() { return Boolean(hipaaComplianceConfig && hipaaComplianceConfig.enabled !== false); };
+        window.callHIPAAComplianceAI = async function(messages) {
+            const cfg = hipaaComplianceConfig || {};
+            const api = cfg.api || openRouterCreds.api;
+            const slug = cfg.slug || openRouterCreds.slug;
+            if (!api || !slug) return callOpenRouter(messages, { title: 'ShiftFlow HIPAA Compliance', temperature: 0, maxTokens: 200 });
+            if (slug === openRouterCreds.slug && api === openRouterCreds.api) return callOpenRouter(messages, { title: 'ShiftFlow HIPAA Compliance', temperature: 0, maxTokens: 200 });
+            const response = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers: { 'Authorization': 'Bearer ' + api, 'Content-Type': 'application/json', 'HTTP-Referer': window.location.origin || 'https://shiftflow.app', 'X-Title': 'ShiftFlow HIPAA Compliance' }, body: JSON.stringify({ model: slug, messages: messages, temperature: 0, max_tokens: 200 }) });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error((data && data.error && data.error.message) || 'HIPAA compliance AI failed');
+            return extractOpenRouterText(data);
+        };
+
         window.ensureAICredentialsLoaded = function() {
             if (!fbAuth.currentUser) return;
             if (!openRouterCreds.api || !openRouterCreds.slug) {
@@ -1302,12 +1366,14 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 fetchOpenRouterCredentials().catch(() => {
                     if (aiStatusEl) aiStatusEl.textContent = 'AI config unavailable';
                 });
+                fetchHIPAAComplianceConfig().catch(() => {});
             } else {
                 if (unsubscribeUserDoc) {
                     unsubscribeUserDoc();
                     unsubscribeUserDoc = null;
                 }
                 openRouterCreds = { api: '', slug: '' };
+                hipaaComplianceConfig = { enabled: true, api: '', slug: '', systemPrompt: '' }; window.hipaaComplianceConfig = hipaaComplianceConfig;
                 aiChatHistory = [];
                 try { if (consultHistoryUid) localStorage.removeItem(getConsultHistoryKey(consultHistoryUid)); } catch (e) {}
                 consultHistoryUid = null;
@@ -1589,6 +1655,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const solutions = document.getElementById('compat-solutions-input').value.trim();
             const btn = document.getElementById('compat-check-btn');
             if (!drugs) return;
+            try { const hipaaGate = await window.reviewTextHIPAA(drugs + ' ' + solutions, { sourceId: 'compat-drugs-input', contextLabel: 'IV Compatibility — entering' }); if (hipaaGate && hipaaGate.flagged) return; } catch (e) {}
 
             if (!fbAuth.currentUser) {
                 if (window.showToast) window.showToast('Please sign in first');
@@ -1616,6 +1683,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 });
 
                 const parsed = extractCompatPayload(contentStr);
+                try { const hipaaOut = await window.reviewTextHIPAA(parsed.report || contentStr, { sourceId: null, contextLabel: 'IV Compatibility — AI response leaving app' }); if (hipaaOut && hipaaOut.flagged) { lastCompatReport = { title: drugs + (solutions ? ' in ' + solutions : ''), report: 'Response withheld by HIPAA compliance review. Re-run with de-identified drug/solution names only.' }; return; } } catch (e) {}
 
                 renderCompatCard('compat-box-ysite', 'Y-Site', parsed.ysite);
                 renderCompatCard('compat-box-piggyback', 'Piggyback (IVPB)', parsed.piggyback);
@@ -1733,6 +1801,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const sendBtn = document.getElementById('ai-send-btn');
             const userText = input.value.trim();
             if (!userText) return;
+            try { const hipaaGate = await window.reviewTextHIPAA(userText, { sourceId: 'ai-chat-input', contextLabel: 'Clinical Chat — entering' }); if (hipaaGate && hipaaGate.flagged) { isAiGenerating = false; sendBtn.disabled = false; return; } } catch (e) {}
 
             if (!fbAuth.currentUser) {
                 if (window.showToast) window.showToast('Please sign in first');
@@ -1767,6 +1836,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
 
                 const typingEl = document.getElementById(typingId);
                 if (typingEl) typingEl.remove();
+                try { const hipaaOut = await window.reviewTextHIPAA(reply, { sourceId: null, contextLabel: 'Clinical Chat — AI response leaving app' }); if (hipaaOut && hipaaOut.flagged) { return; } } catch (e) {}
 
                 aiChatHistory.push({ role: 'assistant', content: reply });
                 addChatHistoryEntry(userText);
@@ -2014,6 +2084,168 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
         let isGeneratingShiftSummary = false;
         const SHIFT_SUMMARY_SYSTEM_PROMPT = 'You are a clinical documentation assistant for RNs. Output ONLY the final note text — no preamble, no reasoning, no thinking process, no explanations, no markdown fences, no JSON, no "Here is" intro. Start directly with "End-of-Shift Summary". Write a succinct, clear, LEGAL end-of-shift nursing note using ONLY the facts provided. Rules: Zero PHI (room number only, no names/MRN/DOB/dates of care), no diagnosis, no prescribing, no dose calculations, no invented vitals/labs/interventions, no orders. If a fact is missing, write "not documented". Use military time. Structure with short headings: Assessment, Interventions Completed, Response, Pending / Handoff. Keep under 180 words. End with: Verify in EHR/MAR before signing.';
 
+        const HIPAA_DEFAULT_SYSTEM_PROMPT = 'You are a silent HIPAA compliance review engine for a zero-PHI nursing app. Review the text for possible Protected Health Information. Flag ONLY if it contains or implies: patient names, MRN/medical record numbers, SSN, DOB/date of birth, phone, email, address, dates of care, or a room number paired with a condition/diagnosis. Do NOT flag room numbers alone, vital signs, lab values alone, drug names, or de-identified notes. Respond ONLY with valid JSON: {"flag": boolean, "reason": string}. Keep reason short, professional, and include "verify de-identified" guidance. Never repeat the PHI in your reason.';
+        let hipaaPendingFix = null;
+        let hipaaLastFlagHash = '';
+        function getHIPAAConfig() { try { return window.hipaaComplianceConfig || window.__hipaaComplianceConfig || { enabled: true, api: '', slug: '', systemPrompt: '' }; } catch (e) { return { enabled: true, api: '', slug: '', systemPrompt: '' }; } }
+        function detectLocalPHI(text) {
+            try {
+                const s = String(text || '');
+                if (!s.trim()) return null;
+                if (/\b\d{3}-\d{2}-\d{4}\b/.test(s)) return 'Possible SSN detected — remove identifiers and verify de-identified.';
+                if (/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/.test(s)) return 'Possible email address detected — remove identifiers and verify de-identified.';
+                if (/\b(?:\+?1[-. ]?)?\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b/.test(s)) return 'Possible phone number detected — remove identifiers and verify de-identified.';
+                if (/\b(?:MRN|medical record(?: number)?|DOB|date of birth|SSN|social security(?: number)?)\b/i.test(s)) return 'Possible MRN/DOB/SSN label detected — remove identifiers and verify de-identified.';
+                if (/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/.test(s) || /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\b/i.test(s)) return 'Possible date of birth / date of care detected — remove dates and verify de-identified.';
+                if (/\b\d{9,}\b/.test(s)) return 'Possible long numeric identifier (MRN/SSN) detected — remove identifiers and verify de-identified.';
+                if (/\b(?:Mr|Mrs|Ms|Miss|Dr)\.\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\b/.test(s)) return 'Possible patient name detected — use room number only and verify de-identified.';
+                if (/\b(?:patient|pt)\s+(?:named|name)\b/i.test(s)) return 'Possible patient name reference detected — use room number only and verify de-identified.';
+                return null;
+            } catch (e) { return null; }
+        }
+        function redactPHI(text) {
+            try {
+                return String(text || '').replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[REDACTED]').replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[REDACTED]').replace(/\b(?:\+?1[-. ]?)?\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b/g, '[REDACTED]').replace(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, '[REDACTED]').replace(/\b\d{9,}\b/g, '[REDACTED]').replace(/\b(?:Mr|Mrs|Ms|Miss|Dr)\.\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\b/g, '[REDACTED]');
+            } catch (e) { return String(text || ''); }
+        }
+        let hipaaAlertCtx = null;
+        let hipaaAlertOsc = null;
+        let hipaaAlertGain = null;
+        let hipaaAlertInterval = null;
+        let hipaaAlertToneHigh = false;
+        function stopHIPAAAlertTone() {
+            try {
+                if (hipaaAlertInterval) { clearInterval(hipaaAlertInterval); hipaaAlertInterval = null; }
+                if (hipaaAlertOsc) { try { hipaaAlertOsc.stop(); } catch (e) {} hipaaAlertOsc = null; }
+                if (hipaaAlertGain) { try { hipaaAlertGain.disconnect(); } catch (e) {} hipaaAlertGain = null; }
+                if (hipaaAlertCtx) { try { hipaaAlertCtx.close(); } catch (e) {} hipaaAlertCtx = null; }
+            } catch (e) {}
+        }
+        function playHIPAAAlertTone() {
+            try {
+                if (hipaaAlertOsc) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                hipaaAlertCtx = new AudioCtx();
+                if (hipaaAlertCtx.state === 'suspended') { try { hipaaAlertCtx.resume(); } catch (e) {} }
+                hipaaAlertOsc = hipaaAlertCtx.createOscillator();
+                hipaaAlertGain = hipaaAlertCtx.createGain();
+                hipaaAlertOsc.type = 'sine';
+                hipaaAlertOsc.frequency.value = 880;
+                hipaaAlertGain.gain.setValueAtTime(0.035, hipaaAlertCtx.currentTime);
+                hipaaAlertOsc.connect(hipaaAlertGain);
+                hipaaAlertGain.connect(hipaaAlertCtx.destination);
+                hipaaAlertOsc.start();
+                hipaaAlertToneHigh = true;
+                if (hipaaAlertInterval) clearInterval(hipaaAlertInterval);
+                hipaaAlertInterval = setInterval(function() {
+                    try {
+                        if (!hipaaAlertCtx || !hipaaAlertOsc || !hipaaAlertGain) return;
+                        hipaaAlertToneHigh = !hipaaAlertToneHigh;
+                        hipaaAlertOsc.frequency.setValueAtTime(hipaaAlertToneHigh ? 880 : 659.25, hipaaAlertCtx.currentTime);
+                        hipaaAlertGain.gain.setValueAtTime(hipaaAlertToneHigh ? 0.04 : 0.025, hipaaAlertCtx.currentTime);
+                    } catch (e) {}
+                }, 700);
+            } catch (e) {}
+        }
+        window.stopHIPAAAlertTone = stopHIPAAAlertTone;
+        function showHIPAAWarning(opts) {
+            try {
+                const o = opts || {};
+                hipaaPendingFix = { sourceId: o.sourceId || null, text: String(o.text || ''), reason: String(o.reason || 'Possible PHI detected'), contextLabel: String(o.contextLabel || 'Entry review') };
+                const modal = document.getElementById('hipaa-warning-modal');
+                const reasonEl = document.getElementById('hipaa-warning-reason');
+                const snippetEl = document.getElementById('hipaa-warning-snippet');
+                const contextEl = document.getElementById('hipaa-warning-context');
+                if (reasonEl) reasonEl.textContent = hipaaPendingFix.reason;
+                if (snippetEl) snippetEl.textContent = redactPHI(hipaaPendingFix.text).slice(0, 240) || '[REDACTED]';
+                if (contextEl) contextEl.textContent = hipaaPendingFix.contextLabel;
+                if (modal) modal.classList.remove('hidden');
+                playHIPAAAlertTone();
+                try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch (e) {}
+            } catch (e) {}
+        }
+        function acceptHIPAAFix() {
+            try {
+                stopHIPAAAlertTone();
+                const pending = hipaaPendingFix;
+                const modal = document.getElementById('hipaa-warning-modal');
+                if (modal) modal.classList.add('hidden');
+                if (pending && pending.sourceId) {
+                    const el = document.getElementById(pending.sourceId);
+                    if (el && typeof el.value === 'string') { el.value = redactPHI(el.value); try { el.focus(); } catch (e) {} }
+                }
+                hipaaPendingFix = null;
+                hipaaLastFlagHash = '';
+                try { if (window.showToast) window.showToast('PHI removed — re-enter de-identified'); } catch (e) {}
+                try { if (window.haptic) window.haptic(10); } catch (e) {}
+            } catch (e) {}
+        }
+        function hipaaLocalGate(text, sourceId, contextLabel) {
+            try {
+                const reason = detectLocalPHI(text);
+                if (!reason) return false;
+                showHIPAAWarning({ reason: reason, text: String(text || ''), sourceId: sourceId || null, contextLabel: contextLabel || 'Entry review' });
+                return true;
+            } catch (e) { return false; }
+        }
+        async function callHIPAAAIReview(text) {
+            const cfg = getHIPAAConfig();
+            if (cfg && cfg.enabled === false) return null;
+            const systemPrompt = (cfg && cfg.systemPrompt) ? cfg.systemPrompt : HIPAA_DEFAULT_SYSTEM_PROMPT;
+            const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: String(text || '').slice(0, 2000) }];
+            let raw = '';
+            if (typeof window.callHIPAAComplianceAI === 'function') raw = await window.callHIPAAComplianceAI(messages);
+            else if (typeof window.callOpenRouter === 'function') raw = await window.callOpenRouter(messages, { title: 'ShiftFlow HIPAA Compliance', temperature: 0, maxTokens: 200 });
+            else return null;
+            const cleaned = String(raw || '').replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+            const startIdx = cleaned.indexOf('{');
+            const endIdx = cleaned.lastIndexOf('}');
+            if (startIdx === -1 || endIdx <= startIdx) return null;
+            const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
+            if (!parsed) return null;
+            return { flag: parsed.flag === true, reason: typeof parsed.reason === 'string' ? parsed.reason.slice(0, 300) : '' };
+        }
+        async function reviewTextHIPAA(text, opts) {
+            const o = opts || {};
+            const raw = String(text || '');
+            if (!raw.trim()) return { flagged: false };
+            const localReason = detectLocalPHI(raw);
+            if (localReason) { showHIPAAWarning({ reason: localReason, text: raw, sourceId: o.sourceId || null, contextLabel: o.contextLabel || 'Entry review' }); return { flagged: true, reason: localReason, blocked: true }; }
+            if (o.ai === false) return { flagged: false };
+            try {
+                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000));
+                const aiResult = await Promise.race([callHIPAAAIReview(raw), timeoutPromise]);
+                if (aiResult && aiResult.flag) { const reason = aiResult.reason || 'AI compliance engine flagged possible PHI — remove identifiers and verify de-identified.'; showHIPAAWarning({ reason: reason, text: raw, sourceId: o.sourceId || null, contextLabel: o.contextLabel || 'Entry review' }); return { flagged: true, reason: reason, blocked: true }; }
+            } catch (e) {}
+            return { flagged: false };
+        }
+        window.reviewTextHIPAA = reviewTextHIPAA;
+        window.detectLocalPHI = detectLocalPHI;
+        window.redactPHI = redactPHI;
+        window.showHIPAAWarning = showHIPAAWarning;
+        window.acceptHIPAAFix = acceptHIPAAFix;
+        window.hipaaLocalGate = hipaaLocalGate;
+        function installHIPAAInputWatcher() {
+            try {
+                const excluded = ['app-login-email', 'app-login-password'];
+                document.addEventListener('input', function(e) {
+                    try {
+                        const el = e && e.target;
+                        if (!el || !el.id || excluded.indexOf(el.id) !== -1) return;
+                        if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return;
+                        const val = String(el.value || '');
+                        if (!val.trim()) return;
+                        const reason = detectLocalPHI(val);
+                        if (!reason) return;
+                        const hash = reason + '|' + val.slice(0, 32);
+                        if (hash === hipaaLastFlagHash) return;
+                        hipaaLastFlagHash = hash;
+                        showHIPAAWarning({ reason: reason, text: val, sourceId: el.id, contextLabel: 'Typed entry — ' + el.id });
+                    } catch (err) {}
+                }, true);
+            } catch (e) {}
+        }
         function normalizeShiftSummary(raw) {
             try {
                 if (!raw || typeof raw !== 'object') return { text: '', createdAt: null };
@@ -2173,6 +2405,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
                 }
             } catch (e) {}
             if (!text) text = buildLocalShiftSummary(room);
+            try { const hipaaOut = await reviewTextHIPAA(text, { sourceId: null, contextLabel: 'End-of-Shift Summary — AI response leaving app' }); if (hipaaOut && hipaaOut.flagged) text = redactPHI(text); } catch (e) {}
             shiftSummaryDraft = text;
             shiftSummaryRevealed = true;
             const ta = document.getElementById('shift-summary-text');
@@ -2190,6 +2423,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const ta = document.getElementById('shift-summary-text');
             const text = ta ? String(ta.value).trim().slice(0, 2000) : '';
             if (!text) { showToast('Generate or enter a summary first'); return; }
+            if (hipaaLocalGate(text, 'shift-summary-text', 'End-of-Shift Summary — entering')) return;
             room.shiftSummary = { text: text, createdAt: Date.now() };
             shiftSummaryDraft = text;
             if (!room.tasks) room.tasks = createDefaultTasks();
@@ -2311,6 +2545,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const getVal = (id) => { const el = document.getElementById(id); return el ? String(el.value).trim().slice(0, 10) : ''; };
             const entry = { bp: getVal('vitals-bp'), hr: getVal('vitals-hr'), rr: getVal('vitals-rr'), temp: getVal('vitals-temp'), spo2: getVal('vitals-spo2'), pain: getVal('vitals-pain'), ts: Date.now() };
             if (!entry.bp && !entry.hr && !entry.rr && !entry.temp && !entry.spo2 && !entry.pain) { showToast('Enter at least one vital'); return; }
+            if (hipaaLocalGate([entry.bp, entry.hr, entry.rr, entry.temp, entry.spo2, entry.pain].join(' '), null, 'Vitals Entry — entering')) return;
             room.vitals = normalizeVitals(room.vitals);
             room.vitals['v' + vitalsModalBlock] = entry;
             if (!room.tasks) room.tasks = createDefaultTasks();
@@ -2655,6 +2890,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const typed = ci && ci.value.trim() ? ci.value.trim() : '';
             const text = typed || (ta ? String(ta.value).trim() : '') || String(aiChartFinalTranscript || '').trim();
             if (!text) { showToast('Speak or type vitals or a note first'); return; }
+            try { const hipaaGate = await reviewTextHIPAA(text, { sourceId: 'ai-chart-transcript', contextLabel: 'AI Chart — entering' }); if (hipaaGate && hipaaGate.flagged) return; } catch (e) {}
             if (ta) ta.value = text;
             if (typeof window.callOpenRouter !== 'function') { fillAIChartPreview(parseVitalsLocally(text)); if (statusEl) statusEl.textContent = 'AI unavailable — used local parsing.'; return; }
             try {
@@ -2682,6 +2918,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const hasVitals = Boolean(entry.bp || entry.hr || entry.rr || entry.temp || entry.spo2 || entry.pain);
             const hasNote = Boolean(noteText);
             if (!hasVitals && !hasNote) { showToast('Enter vitals or a note first'); return; }
+            if (hipaaLocalGate(noteText, 'ai-chart-note', 'AI Chart Note — entering')) return;
             if (hasVitals) {
                 room.vitals = normalizeVitals(room.vitals);
                 room.vitals['v' + aiChartBlock] = entry;
@@ -3343,6 +3580,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             const levelInput = document.getElementById('protocol-level-input');
             const level = levelInput ? String(levelInput.value).trim().slice(0, 10) : '';
             if (!level) { showToast('Enter level'); return; }
+            if (hipaaLocalGate(level + ' ' + protocolForm.analyte, 'protocol-level-input', 'Electrolyte Protocol — entering')) return;
             const now = Date.now();
             const dosesRemaining = protocolForm.dosesRemaining;
             const dosesTotal = dosesRemaining > 0 ? dosesRemaining : (protocolForm.dosesTotal || 1);
@@ -3763,6 +4001,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             if (!input) return;
             const text = String(input.value || '').trim().slice(0, 90);
             if (!text) { showToast('Enter a note first'); return; }
+            if (hipaaLocalGate(text, 'notes-review-input', 'Notes Review — entering')) return;
             const room = state.rooms.find(r => r.id === roomId);
             if (!room) return;
             const segs = getNoteSegments(room);
@@ -4551,6 +4790,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
             e.preventDefault();
             if (!keypadDigits) return;
             const num = `${keypadDigits}${keypadBedSuffix}`;
+            if (hipaaLocalGate(num, null, 'Add Room — entering')) return;
 
             state.rooms.push({
                 id: 'room-' + Date.now(),
@@ -4662,6 +4902,7 @@ STRICT MEDICAL ACCURACY & SAFETY GUARDRAILS:
 
         window.addEventListener('DOMContentLoaded', () => {
             initSplashScreen();
+            installHIPAAInputWatcher();
             updateHudClock();
             renderAll();
             updatePWAInstallUI();
